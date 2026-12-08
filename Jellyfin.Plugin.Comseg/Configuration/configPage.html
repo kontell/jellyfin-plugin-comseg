@@ -5,6 +5,30 @@
 </head>
 <body>
 <div id="comsegConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <style>
+        /* .checkboxContainer and buttons set their own display, which would beat the hidden attribute. */
+        #comsegConfigPage [hidden] { display: none !important; }
+        /* jellyfin-web loads its select element only for its own pages, so the dropdowns here are plain selects
+           given the look of one: the theme's colours through emby-select-withcolor, the rest here. */
+        #comsegConfigPage .comsegPickerRow { display: flex; align-items: center; }
+        #comsegConfigPage .comsegSelectWrap { position: relative; flex: 1 1 auto; min-width: 0; }
+        #comsegConfigPage .comsegSelect {
+            -webkit-appearance: none; appearance: none; box-sizing: border-box; display: block; width: 100%; margin: 0;
+            padding: .5em 1.9em .5em .5em; font-family: inherit; font-size: 110%; font-weight: inherit;
+            color: inherit; outline: none; cursor: pointer;
+        }
+        #comsegConfigPage .comsegSelectArrow { position: absolute; right: .3em; top: 50%; transform: translateY(-50%); pointer-events: none; }
+        /* Settings that belong to the checkbox or the profile above them. */
+        #comsegConfigPage .comsegNested { border-left: 3px solid rgba(128,128,128,0.4); padding-left: 1em; margin-bottom: 1.8em; }
+        #comsegConfigPage .comsegAdvanced > summary { cursor: pointer; }
+        #comsegConfigPage .comsegAdvanced > summary > h3 { display: inline-block; }
+        #comsegConfigPage .comsegWarning { color: var(--jf-palette-warning-main, #ff9800); }
+        #comsegConfigPage .comsegWarning .material-icons { font-size: 1.2em; vertical-align: text-bottom; margin-right: .2em; }
+        #comsegConfigPage .comsegStatusTable td, #comsegConfigPage .comsegStatusTable th { vertical-align: top; }
+        #comsegConfigPage .comsegStatusTable .fieldDescription { margin: 0; padding: 0; }
+        #comsegConfigPage .comsegStatusTable .comsegCount { text-align: right; white-space: nowrap; }
+        #comsegConfigPage .comsegStatusTable .comsegAudio { padding-top: 0; }
+    </style>
     <div data-role="content">
         <div class="content-primary">
             <form id="comsegConfigForm">
@@ -18,29 +42,41 @@
                         record (this needs the patched Comskip build described in the README); finished
                         recordings get a full pass from the Media Segment Scan.
                     </div>
-                    <br />
+
+                    <h3>Comskip</h3>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="txtComskipPath" label="Comskip executable" />
                         <div class="fieldDescription">Path to the comskip binary, or a bare name found on the server's PATH.</div>
                     </div>
                     <div class="inputContainer">
-                        <button is="emby-button" type="button" id="btnCheck" class="raised"><span>Check Comskip</span></button>
-                        <div class="fieldDescription" id="checkResult"></div>
-                    </div>
-                    <div class="inputContainer">
                         <input is="emby-input" type="text" id="txtIniPath" label="Comskip ini (optional)" />
-                        <div class="fieldDescription">A comskip.ini on the server to use instead of the built-in one; Check Comskip says which one runs use. The plugin always sets the run-mode keys itself.</div>
+                        <div class="fieldDescription">A comskip.ini on the server to use instead of the built-in one. The plugin always sets the run-mode keys itself.</div>
                     </div>
                     <div class="inputContainer">
-                        <input is="emby-input" type="text" id="txtWorkDirectory" label="Work directory (optional)" />
-                        <div class="fieldDescription">Where Comskip writes its files. Empty uses a comseg folder under Jellyfin's data directory.</div>
+                        <button is="emby-button" type="button" id="btnCheck" class="raised"><span>Check Comskip</span></button>
+                        <div class="fieldDescription" id="checkResult">Runs the executable, and says which ini runs use and what is wrong with the channel profiles, as this page shows them, saved or not.</div>
                     </div>
+
+                    <h3>Detection</h3>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input is="emby-checkbox" type="checkbox" id="chkLive" />
                             <span>Detect while recording</span>
                         </label>
                         <div class="fieldDescription checkboxDescription">Run Comskip against each recording as it is written and publish breaks as they are confirmed.</div>
+                    </div>
+                    <div id="liveSettings" class="comsegNested">
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtInterval" pattern="[0-9]*" min="10" max="3600" label="Live analysis interval (seconds of content)" />
+                            <div class="fieldDescription">How much recording passes between the live Comskip's break-finding passes. Each frame is decoded once, as the recording grows; every pass reuses those frames and finds the breaks afresh, which takes seconds. 60 is a good default.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtConfirm" pattern="[0-9]*" min="1" max="10" label="Analyses before a break is published" />
+                            <div class="fieldDescription">A break must be reported by this many consecutive analyses. 2 drops the one-off false breaks seen on sports feeds.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtMaxLive" pattern="[0-9]*" min="1" max="16" label="Recordings analysed live at once" />
+                        </div>
                     </div>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -50,58 +86,106 @@
                         <div class="fieldDescription checkboxDescription">Replace a recording's breaks with a full analysis once it finishes, and analyse recordings the Media Segment Scan finds without breaks.</div>
                     </div>
                     <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtInterval" pattern="[0-9]*" min="10" max="3600" label="Live analysis interval (seconds of content)" />
-                        <div class="fieldDescription">How much recording passes between the live Comskip's break-finding passes. Each frame is decoded once, as the recording grows; every pass reuses those frames and finds the breaks afresh, which takes seconds. 60 is a good default.</div>
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtConfirm" pattern="[0-9]*" min="1" max="10" label="Analyses before a break is published" />
-                        <div class="fieldDescription">A break must be reported by this many consecutive analyses. 2 drops the one-off false breaks seen on sports feeds.</div>
-                    </div>
-                    <div class="inputContainer">
                         <input is="emby-input" type="number" id="txtMinBreak" pattern="[0-9]*" min="0" max="600" label="Shortest break published (seconds)" />
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtMaxLive" pattern="[0-9]*" min="1" max="16" label="Recordings analysed live at once" />
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtThreads" pattern="[0-9]*" min="1" max="64" label="Comskip decoder threads" />
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtHeight" pattern="[0-9]*" min="0" max="1080" label="Analysis height (lines; 0 analyses recordings as they are)" />
-                        <div class="fieldDescription">720 or 480 has Comskip analyse a copy the GPU scales down through VA-API, which costs a fraction of a core where decoding a UHD recording costs Comskip several. Recordings no taller than this are analysed as they are.</div>
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="text" id="txtVaapiDevice" label="GPU device" />
-                        <div class="fieldDescription">The VA-API render device that makes the copy. The user Jellyfin runs as needs access to it.</div>
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtRetries" pattern="[0-9]*" min="1" max="100000" label="Live stall tolerance (4-second retries)" />
-                        <div class="fieldDescription">Comskip waits this many 4 s rounds for a recording that stopped growing before it gives up. 300 is 20 minutes.</div>
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtPoll" pattern="[0-9]*" min="5" max="300" label="Poll interval for recordings in progress (seconds)" />
-                    </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtTimeout" pattern="[0-9]*" min="5" max="1440" label="Full pass time limit (minutes)" />
                     </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="txtExtraPaths" label="Extra recording folders" />
                         <div class="fieldDescription">Separate several with semicolons. Jellyfin's own recording folders are always included.</div>
                     </div>
+
+                    <h3>Scaled copy</h3>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="selHeight">Analysis height</label>
+                        <div class="comsegSelectWrap">
+                            <select id="selHeight" class="emby-select-withcolor comsegSelect"></select>
+                            <span class="material-icons keyboard_arrow_down comsegSelectArrow" aria-hidden="true"></span>
+                        </div>
+                        <div class="fieldDescription">A 720p or 480p copy, which the GPU scales down through VA-API as the recording is written, costs a fraction of a core where decoding a UHD recording costs Comskip several. An HDR recording's copy is tone mapped as well. Recordings no taller than the copy, and not HDR, are analysed as they are.</div>
+                    </div>
+                    <div class="inputContainer" id="gpuContainer">
+                        <input is="emby-input" type="text" id="txtVaapiDevice" label="GPU device" />
+                        <div class="fieldDescription">The VA-API render device that makes the copy. The user Jellyfin runs as needs access to it.</div>
+                    </div>
+
+                    <h3>Audio evidence</h3>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
                             <input is="emby-checkbox" type="checkbox" id="chkAudio" />
-                            <span>Audio evidence, in shadow</span>
+                            <span>Use audio evidence</span>
                         </label>
-                        <div class="fieldDescription checkboxDescription">Keep each finished recording's audio fingerprint per channel (about 120 KB an hour, the newest 20 recordings), and while a recording is written, work out from it the breaks it would publish. Those go to the log and the status below only; nothing published changes. Needs the channel noted from the recording's timer.</div>
+                        <div class="fieldDescription checkboxDescription">Keep each finished recording's audio fingerprint per channel (about 120 KB an hour, the newest 20 recordings), and while a recording is written, work out from it the breaks it would publish. Those go to the log and the status below, and reach clients only for channels whose profile publishes from audio evidence. Needs the channel noted from the recording's timer.</div>
                     </div>
+
                     <h3>Channel profiles</h3>
                     <div class="fieldDescription">Settings for the recordings of particular channels. A recording's channel, and its groups in the tuner's playlist, are noted from its timer when it starts recording; the first profile that lists the channel or one of its groups applies, and recordings no profile lists run with the settings above.</div>
                     <br />
-                    <div id="comsegProfiles"></div>
                     <div class="inputContainer">
-                        <button is="emby-button" type="button" id="btnAddProfile" class="raised"><span>Add profile</span></button>
+                        <label class="inputLabel inputLabelUnfocused" for="selProfile">Profile</label>
+                        <div class="comsegPickerRow">
+                            <div class="comsegSelectWrap">
+                                <select id="selProfile" class="emby-select-withcolor comsegSelect"></select>
+                                <span class="material-icons keyboard_arrow_down comsegSelectArrow" aria-hidden="true"></span>
+                            </div>
+                            <button is="paper-icon-button-light" type="button" id="btnProfileUp" class="paper-icon-button-light" title="Move up"><span class="material-icons arrow_upward" aria-hidden="true"></span></button>
+                            <button is="paper-icon-button-light" type="button" id="btnProfileDown" class="paper-icon-button-light" title="Move down"><span class="material-icons arrow_downward" aria-hidden="true"></span></button>
+                            <button is="paper-icon-button-light" type="button" id="btnProfileDelete" class="paper-icon-button-light" title="Delete profile"><span class="material-icons delete" aria-hidden="true"></span></button>
+                        </div>
+                        <div class="fieldDescription">Profiles are tried in the order listed; the arrows move the one shown. Choose New profile… to add one.</div>
                     </div>
+                    <div id="comsegProfileEditor" class="comsegNested" hidden>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="profName" label="Name" />
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="profChannels" label="Channels" />
+                            <div class="fieldDescription">Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, and * matches any text, as in Sky Sports*.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="profGroups" label="Playlist groups" />
+                            <div class="fieldDescription">Groups from the M3U tuner's playlist (its group-title), separated by semicolons, matched as channel names are. A group-title of Sport;Sky Sports puts a channel in Sport and in Sky Sports. A channel in any of them uses this profile, as does a channel listed above.</div>
+                            <div id="profWarning" class="fieldDescription comsegWarning" hidden><span class="material-icons warning" aria-hidden="true"></span>This profile lists no channels or playlist groups, so it never applies.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="profKeys" label="Comskip ini keys" />
+                            <div class="fieldDescription">key=value pairs separated by semicolons, laid over the base ini for these channels, such as ticker_tape_percentage=0. The plugin's run-mode keys still win; Check Comskip lists any that are left out.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="selProfHeight">Analysis height</label>
+                            <div class="comsegSelectWrap">
+                                <select id="selProfHeight" class="emby-select-withcolor comsegSelect"></select>
+                                <span class="material-icons keyboard_arrow_down comsegSelectArrow" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <div id="profLiveContainer" class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input is="emby-checkbox" type="checkbox" id="profLive" />
+                                <span>Detect while recording</span>
+                            </label>
+                            <div class="fieldDescription checkboxDescription">Off: these recordings get only the full pass, once they finish.</div>
+                        </div>
+                        <div id="profAudioContainer" class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input is="emby-checkbox" type="checkbox" id="profAudio" />
+                                <span>Audio evidence</span>
+                            </label>
+                            <div class="fieldDescription checkboxDescription">Off: these channels' audio is neither kept nor listened to.</div>
+                        </div>
+                        <div id="profPublishContainer" class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input is="emby-checkbox" type="checkbox" id="profPublish" />
+                                <span>Publish from audio evidence</span>
+                            </label>
+                            <div class="fieldDescription checkboxDescription">While these channels record, clients see the rows the audio decision gives (shown in shadow otherwise): breaks open on known adverts and sponsor clips, and end where the audio last heard adverts rather than at the end of the file. Turn it on for a channel once its shadow rows have looked right.</div>
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input is="emby-checkbox" type="checkbox" id="profKeep" />
+                                <span>Keep Comskip's per-frame data</span>
+                            </label>
+                            <div class="fieldDescription checkboxDescription">After each full pass, keep Comskip's .csv, logo file, ini and breaks in the comseg/frames folder under Jellyfin's data directory, for tuning: about 16 MB an hour of recording.</div>
+                        </div>
+                    </div>
+
                     <h3>Catchup</h3>
                     <div class="checkboxContainer checkboxContainer-withDescription">
                         <label class="emby-checkbox-label">
@@ -110,14 +194,39 @@
                         </label>
                         <div class="fieldDescription checkboxDescription">Let clients, such as the Catchup Download add-on for Kodi, save a finished programme from the M3U provider's catchup archive into the recordings. Users need permission to manage live TV recordings. Works with Flussonic-style archives.</div>
                     </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtCatchupPad" pattern="[0-9]*" min="0" max="120" label="Seconds asked for before a programme starts" />
-                        <div class="fieldDescription">The archive begins at the first segment after the time asked for, up to a segment late.</div>
+                    <div id="catchupSettings" class="comsegNested">
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtCatchupPad" pattern="[0-9]*" min="0" max="120" label="Seconds asked for before a programme starts" />
+                            <div class="fieldDescription">The archive begins at the first segment after the time asked for, up to a segment late.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtCatchupWait" pattern="[0-9]*" min="1" max="48" label="Hours a download waits for the IPTV connection" />
+                            <div class="fieldDescription">A download waits while Jellyfin records, has a recording due, or shows live TV, and stops to wait again if one of those starts.</div>
+                        </div>
                     </div>
-                    <div class="inputContainer">
-                        <input is="emby-input" type="number" id="txtCatchupWait" pattern="[0-9]*" min="1" max="48" label="Hours a download waits for the IPTV connection" />
-                        <div class="fieldDescription">A download waits while Jellyfin records, has a recording due, or shows live TV, and stops to wait again if one of those starts.</div>
-                    </div>
+
+                    <details id="comsegAdvanced" class="comsegAdvanced">
+                        <summary><h3>Advanced</h3></summary>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="txtWorkDirectory" label="Work directory (optional)" />
+                            <div class="fieldDescription">Where Comskip writes its files. Empty uses a comseg folder under Jellyfin's data directory.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtThreads" pattern="[0-9]*" min="1" max="64" label="Comskip decoder threads" />
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtPoll" pattern="[0-9]*" min="5" max="300" label="Poll interval for recordings in progress (seconds)" />
+                            <div class="fieldDescription">How often the plugin looks at the recordings being written: for new ones, the live analyses and the newest audio.</div>
+                        </div>
+                        <div class="inputContainer" id="stallContainer">
+                            <input is="emby-input" type="number" id="txtStall" pattern="[0-9]*" min="1" max="1440" label="Stalled recording timeout (minutes)" />
+                            <div class="fieldDescription">How long the live Comskip, and the copy it reads, wait for a recording that stopped growing before they give up.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="number" id="txtTimeout" pattern="[0-9]*" min="5" max="1440" label="Full pass time limit (minutes)" />
+                            <div class="fieldDescription">A full pass still running after this long is stopped.</div>
+                        </div>
+                    </details>
                     <br />
                     <button is="emby-button" type="submit" class="raised button-submit block">
                         <span>Save</span>
@@ -127,7 +236,6 @@
             <div class="verticalSection">
                 <div class="sectionTitleContainer flex align-items-center">
                     <h2 class="sectionTitle">Recordings in progress</h2>
-                    <button is="emby-button" type="button" id="btnRefresh" class="raised" style="margin-left: 1em"><span>Refresh</span></button>
                 </div>
                 <div id="comsegStatus" class="fieldDescription">Loading…</div>
             </div>
@@ -138,37 +246,10 @@
             var pluginId = "96262b59-95a6-4283-913c-e20e0967b35c";
             var page = document.querySelector('#comsegConfigPage');
 
-            function setValue(id, value) { document.querySelector(id).value = value; }
-            function num(id, fallback) { var v = parseInt(document.querySelector(id).value, 10); return isNaN(v) ? fallback : v; }
-
-            function load() {
-                Dashboard.showLoadingMsg();
-                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                    setValue('#txtComskipPath', config.ComskipPath || '');
-                    setValue('#txtIniPath', config.IniPath || '');
-                    setValue('#txtWorkDirectory', config.WorkDirectory || '');
-                    document.querySelector('#chkLive').checked = !!config.EnableLiveDetection;
-                    document.querySelector('#chkCompleted').checked = !!config.EnableCompletedDetection;
-                    document.querySelector('#chkCatchup').checked = !!config.EnableCatchup;
-                    document.querySelector('#chkAudio').checked = config.EnableAudioEvidence !== false;
-                    setValue('#txtCatchupPad', config.CatchupPadSeconds);
-                    setValue('#txtCatchupWait', config.CatchupMaxWaitHours);
-                    setValue('#txtInterval', config.LiveMasterIntervalSeconds);
-                    setValue('#txtConfirm', config.ConfirmPasses);
-                    setValue('#txtMinBreak', config.MinBreakSeconds);
-                    setValue('#txtMaxLive', config.MaxConcurrentLive);
-                    setValue('#txtThreads', config.ThreadCount);
-                    setValue('#txtHeight', config.AnalysisHeight || 0);
-                    setValue('#txtVaapiDevice', config.VaapiDevice || '/dev/dri/renderD128');
-                    setValue('#txtRetries', config.LiveTvRetries);
-                    setValue('#txtPoll', config.PollSeconds);
-                    setValue('#txtTimeout', config.CompletedPassTimeoutMinutes);
-                    // Older saves came from a multi-line box; show them on the one line.
-                    setValue('#txtExtraPaths', (config.ExtraRecordingPaths || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).join('; '));
-                    renderProfiles(config.Profiles || []);
-                    Dashboard.hideLoadingMsg();
-                });
-            }
+            function el(selector) { return page.querySelector(selector); }
+            function setValue(id, value) { el(id).value = value; }
+            function num(id, fallback) { var v = parseInt(el(id).value, 10); return isNaN(v) ? fallback : v; }
+            function comskipPath() { return el('#txtComskipPath').value.trim() || 'comskip'; }
 
             function escapeHtml(text) {
                 return String(text).replace(/[&<>"]/g, function (c) {
@@ -176,21 +257,38 @@
                 });
             }
 
-            function readProfiles() {
-                return Array.prototype.map.call(document.querySelectorAll('#comsegProfiles .comsegProfile'), function (el) {
-                    var height = parseInt(el.querySelector('.profHeight').value, 10);
-                    return {
-                        Name: el.querySelector('.profName').value.trim(),
-                        Channels: el.querySelector('.profChannels').value.trim(),
-                        Groups: el.querySelector('.profGroups').value.trim(),
-                        IniKeys: el.querySelector('.profKeys').value.trim(),
-                        AnalysisHeight: isNaN(height) ? -1 : height,
-                        LiveDetection: el.querySelector('.profLive').checked,
-                        KeepFrames: el.querySelector('.profKeep').checked,
-                        AudioEvidence: el.querySelector('.profAudio').checked,
-                        PublishAudio: el.querySelector('.profPublish').checked
-                    };
-                });
+            // The profiles as edited, in the order they are tried; the editor shows one, profiles[current].
+            var profiles = [];
+            var current = -1;
+
+            // The stall tolerance as loaded: Comskip counts it in 4-second retries, the page in minutes.
+            var stall = { retries: 300, minutes: 20 };
+
+            // The heights a copy is offered at. A saved height not listed is offered too, so saving keeps it.
+            var HEIGHTS = [[0, 'As recorded'], [720, '720p copy'], [480, '480p copy']];
+
+            function heightLabel(height) {
+                var known = HEIGHTS.filter(function (h) { return h[0] === height; })[0];
+                return known ? known[1] : height + 'p copy';
+            }
+
+            function fillHeights(select, value, general) {
+                var list = HEIGHTS.slice();
+                if (general !== undefined) {
+                    list.unshift([-1, 'General setting (' + heightLabel(general) + ')']);
+                }
+
+                if (!list.some(function (h) { return h[0] === value; })) {
+                    list.push([value, heightLabel(value)]);
+                }
+
+                select.innerHTML = '';
+                list.forEach(function (h) { select.appendChild(new Option(h[1], String(h[0]))); });
+                select.value = String(value);
+            }
+
+            function generalHeight() {
+                return parseInt(el('#selHeight').value, 10) || 0;
             }
 
             // Lists may have been saved one item a line; the fields are one line, with semicolons.
@@ -198,106 +296,361 @@
                 return (value || '').split(/\r\n|\r|\n/).map(function (s) { return s.trim(); }).filter(Boolean).join('; ');
             }
 
-            function renderProfiles(list) {
-                var box = document.querySelector('#comsegProfiles');
-                box.innerHTML = list.map(function (p, i) {
-                    return '<div class="comsegProfile" style="border-left: 3px solid rgba(128,128,128,0.4); padding-left: 1em; margin-bottom: 1.5em;">'
-                        + '<div class="inputContainer"><input is="emby-input" type="text" class="profName" label="Name" value="' + escapeHtml(p.Name || '') + '" /></div>'
-                        + '<div class="inputContainer"><input is="emby-input" type="text" class="profChannels" label="Channels" value="' + escapeHtml(oneLine(p.Channels)) + '" />'
-                        + '<div class="fieldDescription">Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, and * matches any text, as in Sky Sports*.</div></div>'
-                        + '<div class="inputContainer"><input is="emby-input" type="text" class="profGroups" label="Playlist groups" value="' + escapeHtml(oneLine(p.Groups)) + '" />'
-                        + '<div class="fieldDescription">Groups from the M3U tuner\'s playlist (its group-title), separated by semicolons, matched as channel names are. A group-title of Sport;Sky Sports puts a channel in Sport and in Sky Sports. A channel in any of them uses this profile, as does a channel listed above.</div></div>'
-                        + '<div class="inputContainer"><input is="emby-input" type="text" class="profKeys" label="Comskip ini keys" value="' + escapeHtml(oneLine(p.IniKeys)) + '" />'
-                        + '<div class="fieldDescription">key=value pairs separated by semicolons, laid over the base ini for these channels, such as ticker_tape_percentage=0. The plugin\'s run-mode keys still win; Check Comskip lists any that are left out.</div></div>'
-                        + '<div class="inputContainer"><input is="emby-input" type="number" class="profHeight" pattern="[0-9]*" min="0" max="1080" label="Analysis height (empty uses the setting above)" value="' + (p.AnalysisHeight >= 0 ? p.AnalysisHeight : '') + '" /></div>'
-                        + '<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="profLive"' + (p.LiveDetection !== false ? ' checked' : '') + ' /><span>Detect while recording</span></label>'
-                        + '<div class="fieldDescription checkboxDescription">Off: these recordings get only the full pass, once they finish.</div></div>'
-                        + '<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="profAudio"' + (p.AudioEvidence !== false ? ' checked' : '') + ' /><span>Audio evidence</span></label>'
-                        + '<div class="fieldDescription checkboxDescription">Off: these channels\' audio is neither kept nor listened to.</div></div>'
-                        + '<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="profPublish"' + (p.PublishAudio ? ' checked' : '') + ' /><span>Publish from audio evidence</span></label>'
-                        + '<div class="fieldDescription checkboxDescription">While these channels record, clients see the rows the audio decision gives (shown in shadow otherwise): breaks open on known adverts and sponsor clips, and end where the audio last heard adverts rather than at the end of the file. Turn it on for a channel once its shadow rows have looked right.</div></div>'
-                        + '<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="profKeep"' + (p.KeepFrames ? ' checked' : '') + ' /><span>Keep Comskip\'s per-frame data</span></label>'
-                        + '<div class="fieldDescription checkboxDescription">After each full pass, keep Comskip\'s .csv, logo file, ini and breaks in the comseg/frames folder under Jellyfin\'s data directory, for tuning: about 16 MB an hour of recording.</div></div>'
-                        + '<div>'
-                        + (i > 0 ? '<button is="emby-button" type="button" class="raised profUp" data-index="' + i + '"><span>Move up</span></button> ' : '')
-                        + '<button is="emby-button" type="button" class="raised profRemove" data-index="' + i + '"><span>Remove</span></button>'
-                        + '</div></div>';
-                }).join('');
-                Array.prototype.forEach.call(box.querySelectorAll('.profRemove'), function (b) {
-                    b.addEventListener('click', function () {
-                        var list = readProfiles();
-                        list.splice(parseInt(b.getAttribute('data-index'), 10), 1);
-                        renderProfiles(list);
-                    });
+            function listsAny(value) {
+                return (value || '').split(/[;\r\n]/).some(function (s) { return s.trim() !== ''; });
+            }
+
+            function fromConfig(p) {
+                return {
+                    Name: (p.Name || '').trim(),
+                    Channels: oneLine(p.Channels),
+                    Groups: oneLine(p.Groups),
+                    IniKeys: oneLine(p.IniKeys),
+                    AnalysisHeight: typeof p.AnalysisHeight === 'number' && p.AnalysisHeight >= 0 ? p.AnalysisHeight : -1,
+                    LiveDetection: p.LiveDetection !== false,
+                    AudioEvidence: p.AudioEvidence !== false,
+                    PublishAudio: !!p.PublishAudio,
+                    KeepFrames: !!p.KeepFrames
+                };
+            }
+
+            function readEditor() {
+                var height = parseInt(el('#selProfHeight').value, 10);
+                return {
+                    Name: el('#profName').value.trim(),
+                    Channels: el('#profChannels').value.trim(),
+                    Groups: el('#profGroups').value.trim(),
+                    IniKeys: el('#profKeys').value.trim(),
+                    AnalysisHeight: isNaN(height) ? -1 : height,
+                    LiveDetection: el('#profLive').checked,
+                    AudioEvidence: el('#profAudio').checked,
+                    PublishAudio: el('#profPublish').checked,
+                    KeepFrames: el('#profKeep').checked
+                };
+            }
+
+            function syncEditor() {
+                if (current >= 0) {
+                    profiles[current] = readEditor();
+                }
+            }
+
+            // A blank name shows the profile's place in the list, as the Comskip check names it.
+            function profileLabel(i) {
+                return profiles[i].Name || 'Profile ' + (i + 1);
+            }
+
+            function renderPicker() {
+                var select = el('#selProfile');
+                select.innerHTML = '';
+                if (profiles.length === 0) {
+                    var none = new Option('No profiles: every recording uses the settings above', '');
+                    none.disabled = true;
+                    select.appendChild(none);
+                }
+
+                profiles.forEach(function (p, i) {
+                    select.appendChild(new Option(profileLabel(i), String(i)));
                 });
-                Array.prototype.forEach.call(box.querySelectorAll('.profUp'), function (b) {
-                    b.addEventListener('click', function () {
-                        var list = readProfiles();
-                        var i = parseInt(b.getAttribute('data-index'), 10);
-                        list.splice(i - 1, 0, list.splice(i, 1)[0]);
-                        renderProfiles(list);
-                    });
+                select.appendChild(new Option('New profile…', 'new'));
+            }
+
+            function showProfile(i) {
+                current = profiles.length === 0 ? -1 : i;
+                el('#selProfile').value = current < 0 ? '' : String(current);
+                el('#btnProfileUp').disabled = current <= 0;
+                el('#btnProfileDown').disabled = current < 0 || current === profiles.length - 1;
+                el('#btnProfileDelete').disabled = current < 0;
+                el('#comsegProfileEditor').hidden = current < 0;
+                if (current >= 0) {
+                    var p = profiles[current];
+                    setValue('#profName', p.Name);
+                    setValue('#profChannels', p.Channels);
+                    setValue('#profGroups', p.Groups);
+                    setValue('#profKeys', p.IniKeys);
+                    fillHeights(el('#selProfHeight'), p.AnalysisHeight, generalHeight());
+                    el('#profLive').checked = p.LiveDetection;
+                    el('#profAudio').checked = p.AudioEvidence;
+                    el('#profPublish').checked = p.PublishAudio;
+                    el('#profKeep').checked = p.KeepFrames;
+                }
+
+                applyVisibility();
+            }
+
+            function moveProfile(by) {
+                var to = current + by;
+                if (current < 0 || to < 0 || to >= profiles.length) {
+                    return;
+                }
+
+                profiles.splice(to, 0, profiles.splice(current, 1)[0]);
+                renderPicker();
+                showProfile(to);
+            }
+
+            // A hidden field is also disabled, which keeps an old value it holds from failing the form's checks
+            // out of sight; it is still read, and saved, as it was.
+            function show(selector, shown) {
+                var box = el(selector);
+                box.hidden = !shown;
+                Array.prototype.forEach.call(box.querySelectorAll('input, select'), function (input) {
+                    input.disabled = !shown;
                 });
             }
 
+            // Shows only the settings that apply, given the switches above them.
+            function applyVisibility() {
+                var live = el('#chkLive').checked;
+                var audio = el('#chkAudio').checked;
+                show('#liveSettings', live);
+                show('#stallContainer', live);
+                show('#gpuContainer', generalHeight() > 0 || profiles.some(function (p) { return p.AnalysisHeight > 0; }));
+                show('#catchupSettings', el('#chkCatchup').checked);
+                show('#profLiveContainer', live);
+                show('#profAudioContainer', audio);
+                show('#profPublishContainer', live && audio && el('#profAudio').checked);
+                var p = current >= 0 ? profiles[current] : null;
+                el('#profWarning').hidden = !p || listsAny(p.Channels) || listsAny(p.Groups);
+            }
+
+            function load() {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    setValue('#txtComskipPath', config.ComskipPath || '');
+                    setValue('#txtIniPath', config.IniPath || '');
+                    setValue('#txtWorkDirectory', config.WorkDirectory || '');
+                    el('#chkLive').checked = !!config.EnableLiveDetection;
+                    el('#chkCompleted').checked = !!config.EnableCompletedDetection;
+                    el('#chkCatchup').checked = !!config.EnableCatchup;
+                    el('#chkAudio').checked = config.EnableAudioEvidence !== false;
+                    setValue('#txtCatchupPad', config.CatchupPadSeconds);
+                    setValue('#txtCatchupWait', config.CatchupMaxWaitHours);
+                    setValue('#txtInterval', config.LiveMasterIntervalSeconds);
+                    setValue('#txtConfirm', config.ConfirmPasses);
+                    setValue('#txtMinBreak', config.MinBreakSeconds);
+                    setValue('#txtMaxLive', config.MaxConcurrentLive);
+                    setValue('#txtThreads', config.ThreadCount);
+                    fillHeights(el('#selHeight'), config.AnalysisHeight > 0 ? config.AnalysisHeight : 0);
+                    setValue('#txtVaapiDevice', config.VaapiDevice || '/dev/dri/renderD128');
+                    var retries = config.LiveTvRetries > 0 ? config.LiveTvRetries : 300;
+                    stall = { retries: retries, minutes: Math.max(1, Math.round(retries / 15)) };
+                    setValue('#txtStall', stall.minutes);
+                    setValue('#txtPoll', config.PollSeconds);
+                    setValue('#txtTimeout', config.CompletedPassTimeoutMinutes);
+                    // Older saves came from a multi-line box; show them on the one line.
+                    setValue('#txtExtraPaths', (config.ExtraRecordingPaths || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).join('; '));
+                    profiles = (config.Profiles || []).map(fromConfig);
+                    renderPicker();
+                    showProfile(Math.min(Math.max(current, 0), profiles.length - 1));
+                    Dashboard.hideLoadingMsg();
+                });
+            }
+
+            var statusTimer = null;
+
+            function jobState(j) {
+                var parts = [];
+                if (!j.LiveDetection) {
+                    parts.push('live detection off for this channel; the full pass runs when it ends');
+                } else if (!j.Finalizing && !j.Finished) {
+                    parts.push(j.ProcessRunning ? 'Comskip running' : 'Comskip not running');
+                    if (j.CopyHeight) {
+                        parts.push('reading a ' + j.CopyHeight + 'p copy');
+                    }
+                }
+
+                if (j.Finalizing) {
+                    parts.push('final pass running');
+                }
+
+                if (j.Finished) {
+                    parts.push('finished; keeping the breaks in place until Jellyfin has refreshed the closed file');
+                }
+
+                var text = parts.join(', ');
+                return escapeHtml(text.charAt(0).toUpperCase() + text.slice(1))
+                    + (j.LastError ? '<div class="comsegWarning">' + escapeHtml(j.LastError) + '</div>' : '');
+            }
+
+            function jobRows(j) {
+                var cell = function (html, cls) { return '<td class="detailTableBodyCell' + (cls ? ' ' + cls : '') + '">' + html + '</td>'; };
+                var note = function (text) { return '<div class="fieldDescription">' + escapeHtml(text) + '</div>'; };
+                var started = new Date(j.StartedUtc);
+                var row = '<tr>'
+                    + cell('<span title="' + escapeHtml(j.Path) + '">' + escapeHtml(j.Name || j.Path.split(/[\\/]/).pop()) + '</span>'
+                        + (isNaN(started) ? '' : note('started ' + started.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })))
+                        + (j.ItemId ? '' : note('no library item yet')))
+                    + cell(j.Channel ? escapeHtml(j.Channel) + (j.Profile ? note('profile ' + j.Profile) : '') : note('not known'))
+                    + cell(String(j.Analyses), 'comsegCount')
+                    + cell(String(j.Confirmed), 'comsegCount')
+                    + cell(String(j.Published), 'comsegCount')
+                    + cell(jobState(j))
+                    + '</tr>';
+                if (j.Shadow) {
+                    row += '<tr><td class="detailTableBodyCell comsegAudio" colspan="6">'
+                        + note((j.PublishAudio ? 'Audio decision, published: ' : 'Audio decision, in shadow: ') + j.Shadow) + '</td></tr>';
+                }
+
+                return row;
+            }
+
             function status() {
-                var box = document.querySelector('#comsegStatus');
+                var box = el('#comsegStatus');
                 ApiClient.getJSON(ApiClient.getUrl('Comseg/Status')).then(function (s) {
+                    var updated = '<p>Updated ' + escapeHtml(new Date().toLocaleTimeString()) + '; this refreshes every 15 seconds.</p>';
                     if (!s.Jobs || s.Jobs.length === 0) {
-                        box.innerHTML = 'No recording is being analysed right now.';
+                        box.innerHTML = '<p>No recording is being analysed right now.</p>' + updated;
                         return;
                     }
-                    var rows = s.Jobs.map(function (j) {
-                        return '<li>' + escapeHtml(j.Name || j.Path)
-                            + (j.Channel ? ' (' + escapeHtml(j.Channel) + (j.Profile ? ', profile ' + escapeHtml(j.Profile) : '') + ')' : '')
-                            + (j.LiveDetection ? '' : ' — live detection off for this channel; the full pass runs when it ends')
-                            + ' — analyses: ' + j.Analyses
-                            + ', confirmed breaks: ' + j.Confirmed
-                            + ', published breaks: ' + j.Published
-                            + (j.ItemId ? '' : ', no library item yet')
-                            + (j.ProcessRunning ? ', Comskip running' : ', Comskip not running')
-                            + (j.CopyHeight ? ', reading a ' + j.CopyHeight + 'p copy' : '')
-                            + (j.Finalizing ? ', finishing' : '')
-                            + (j.Finished ? ', finished; keeping the breaks in place until Jellyfin has refreshed the closed file' : '')
-                            + (j.LastError ? ', ' + escapeHtml(j.LastError) : '')
-                            + (j.Shadow ? '<br />audio, in shadow: ' + escapeHtml(j.Shadow) : '')
-                            + '</li>';
-                    });
-                    box.innerHTML = '<ul>' + rows.join('') + '</ul>';
+
+                    var head = ['Recording', 'Channel', 'Analyses', 'Confirmed', 'Published', 'State'].map(function (h, i) {
+                        return '<th class="detailTableHeaderCell' + (i >= 2 && i <= 4 ? ' comsegCount' : '') + '">' + h + '</th>';
+                    }).join('');
+                    box.innerHTML = '<table class="detailTable comsegStatusTable"><thead><tr>' + head + '</tr></thead><tbody>'
+                        + s.Jobs.map(jobRows).join('') + '</tbody></table>' + updated;
                 }).catch(function () {
                     box.innerHTML = 'Status unavailable.';
                 });
             }
 
-            page.addEventListener('pageshow', function () { load(); status(); });
-            document.querySelector('#btnRefresh').addEventListener('click', status);
-            document.querySelector('#btnAddProfile').addEventListener('click', function () {
-                var list = readProfiles();
-                list.push({ Name: '', Channels: '', Groups: '', IniKeys: '', AnalysisHeight: -1, LiveDetection: true, KeepFrames: false, AudioEvidence: true, PublishAudio: false });
-                renderProfiles(list);
+            function stopStatus() {
+                if (statusTimer) {
+                    clearInterval(statusTimer);
+                    statusTimer = null;
+                }
+            }
+
+            function startStatus() {
+                stopStatus();
+                status();
+                statusTimer = setInterval(function () {
+                    if (!document.body.contains(page)) {
+                        stopStatus();
+                        return;
+                    }
+
+                    status();
+                }, 15000);
+            }
+
+            page.addEventListener('pageshow', function () { load(); startStatus(); });
+            page.addEventListener('viewhide', stopStatus);
+            page.addEventListener('viewdestroy', stopStatus);
+
+            // A list's label takes the accent colour while it has focus, as an input's does.
+            Array.prototype.forEach.call(page.querySelectorAll('select.comsegSelect'), function (select) {
+                var label = el('label[for="' + select.id + '"]');
+                ['focus', 'blur'].forEach(function (type) {
+                    select.addEventListener(type, function () {
+                        label.classList.toggle('inputLabelFocused', type === 'focus');
+                        label.classList.toggle('inputLabelUnfocused', type !== 'focus');
+                    });
+                });
             });
 
-            document.querySelector('#btnCheck').addEventListener('click', function () {
-                var out = document.querySelector('#checkResult');
+            ['#chkLive', '#chkAudio', '#chkCatchup'].forEach(function (id) {
+                el(id).addEventListener('change', applyVisibility);
+            });
+
+            el('#selHeight').addEventListener('change', function () {
+                var general = el('#selProfHeight').options[0];
+                if (general) {
+                    general.text = 'General setting (' + heightLabel(generalHeight()) + ')';
+                }
+
+                applyVisibility();
+            });
+
+            el('#selProfile').addEventListener('change', function () {
+                if (this.value !== 'new') {
+                    showProfile(parseInt(this.value, 10));
+                    return;
+                }
+
+                profiles.push(fromConfig({}));
+                renderPicker();
+                showProfile(profiles.length - 1);
+                el('#profName').focus();
+            });
+
+            // Edits go straight into the profile shown, so choosing another one keeps them until Save.
+            ['input', 'change'].forEach(function (type) {
+                el('#comsegProfileEditor').addEventListener(type, function () {
+                    if (current < 0) {
+                        return;
+                    }
+
+                    syncEditor();
+                    el('#selProfile').options[current].text = profileLabel(current);
+                    applyVisibility();
+                });
+            });
+
+            el('#btnProfileUp').addEventListener('click', function () { moveProfile(-1); });
+            el('#btnProfileDown').addEventListener('click', function () { moveProfile(1); });
+            el('#btnProfileDelete').addEventListener('click', function () {
+                if (current < 0) {
+                    return;
+                }
+
+                var index = current;
+                var remove = function (ok) {
+                    if (!ok || index !== current) {
+                        return;
+                    }
+
+                    profiles.splice(index, 1);
+                    renderPicker();
+                    showProfile(Math.min(index, profiles.length - 1));
+                };
+                var text = 'Delete the profile ' + profileLabel(index) + '? It is gone once you save.';
+                if (typeof Dashboard.confirm === 'function') {
+                    Dashboard.confirm(text, 'Delete profile', remove);
+                } else {
+                    remove(window.confirm(text));
+                }
+            });
+
+            // The check runs on the settings as shown, so it can be tried before saving.
+            el('#btnCheck').addEventListener('click', function () {
+                var out = el('#checkResult');
                 out.textContent = 'Running…';
-                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Comseg/Check'), dataType: 'json' }).then(function (r) {
+                syncEditor();
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: ApiClient.getUrl('Comseg/Check'),
+                    data: JSON.stringify({ ComskipPath: comskipPath(), IniPath: el('#txtIniPath').value.trim(), Profiles: profiles }),
+                    contentType: 'application/json',
+                    dataType: 'json'
+                }).then(function (r) {
                     out.innerHTML = escapeHtml((r.Ok ? 'OK: ' : 'Failed: ') + r.Text) + (r.Ini ? '<br />' + escapeHtml(r.Ini) : '') + (r.Profiles ? '<br />' + escapeHtml(r.Profiles) : '');
                 }).catch(function () {
                     out.textContent = 'The check request failed.';
                 });
             });
 
-            document.querySelector('#comsegConfigForm').addEventListener('submit', function (e) {
+            // A field in the closed Advanced section that fails the form's checks is shown, so the browser can point at it.
+            el('#comsegConfigForm').addEventListener('invalid', function (e) {
+                var details = e.target.closest('details');
+                if (details) {
+                    details.open = true;
+                }
+            }, true);
+
+            el('#comsegConfigForm').addEventListener('submit', function (e) {
                 e.preventDefault();
+                syncEditor();
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                    config.ComskipPath = document.querySelector('#txtComskipPath').value.trim() || 'comskip';
-                    config.IniPath = document.querySelector('#txtIniPath').value.trim();
-                    config.WorkDirectory = document.querySelector('#txtWorkDirectory').value.trim();
-                    config.EnableLiveDetection = document.querySelector('#chkLive').checked;
-                    config.EnableCompletedDetection = document.querySelector('#chkCompleted').checked;
-                    config.EnableCatchup = document.querySelector('#chkCatchup').checked;
-                    config.EnableAudioEvidence = document.querySelector('#chkAudio').checked;
+                    var minutes = num('#txtStall', stall.minutes);
+                    config.ComskipPath = comskipPath();
+                    config.IniPath = el('#txtIniPath').value.trim();
+                    config.WorkDirectory = el('#txtWorkDirectory').value.trim();
+                    config.EnableLiveDetection = el('#chkLive').checked;
+                    config.EnableCompletedDetection = el('#chkCompleted').checked;
+                    config.EnableCatchup = el('#chkCatchup').checked;
+                    config.EnableAudioEvidence = el('#chkAudio').checked;
                     config.CatchupPadSeconds = num('#txtCatchupPad', 10);
                     config.CatchupMaxWaitHours = num('#txtCatchupWait', 12);
                     config.LiveMasterIntervalSeconds = num('#txtInterval', 60);
@@ -305,14 +658,16 @@
                     config.MinBreakSeconds = num('#txtMinBreak', 20);
                     config.MaxConcurrentLive = num('#txtMaxLive', 2);
                     config.ThreadCount = num('#txtThreads', 4);
-                    config.AnalysisHeight = num('#txtHeight', 0);
-                    config.VaapiDevice = document.querySelector('#txtVaapiDevice').value.trim() || '/dev/dri/renderD128';
-                    config.LiveTvRetries = num('#txtRetries', 300);
+                    config.AnalysisHeight = generalHeight();
+                    config.VaapiDevice = el('#txtVaapiDevice').value.trim() || '/dev/dri/renderD128';
+                    // Minutes left as loaded keep the exact retries, which need not be a whole number of minutes.
+                    config.LiveTvRetries = minutes === stall.minutes ? stall.retries : Math.max(1, minutes) * 15;
                     config.PollSeconds = num('#txtPoll', 15);
                     config.CompletedPassTimeoutMinutes = num('#txtTimeout', 90);
-                    config.ExtraRecordingPaths = document.querySelector('#txtExtraPaths').value;
-                    config.Profiles = readProfiles();
+                    config.ExtraRecordingPaths = el('#txtExtraPaths').value;
+                    config.Profiles = profiles.map(function (p) { return Object.assign({}, p); });
                     ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                        stall = { retries: config.LiveTvRetries, minutes: minutes };
                         Dashboard.processPluginConfigurationUpdateResult(result);
                     });
                 });
