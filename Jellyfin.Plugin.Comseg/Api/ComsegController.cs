@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Comseg.Catchup;
 using Jellyfin.Plugin.Comseg.Comskip;
+using Jellyfin.Plugin.Comseg.Configuration;
 using Jellyfin.Plugin.Comseg.Live;
 using Jellyfin.Plugin.Comseg.Profiles;
 using Jellyfin.Plugin.Comseg.Segments;
@@ -13,6 +14,7 @@ using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Jellyfin.Plugin.Comseg.Api;
 
@@ -73,8 +75,9 @@ public class ComsegController : ControllerBase
             Channel = j.Settings.Record?.ChannelName,
             Profile = j.Settings.ProfileName,
             LiveDetection = j.AnalysesLive,
+            PublishAudio = j.PublishesAudio,
             Shadow = j.Audio is { } audio
-                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} kept recordings{1}; heard {2:0} s; would publish {3}", audio.Listener.StoredCount, audio.Trusted ? ", trusted" : string.Empty, audio.Listener.Heard, Audio.AudioShadow.Describe(audio.Rows))
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} kept recordings{1}; heard {2:0} s; {3} {4}", audio.Listener.StoredCount, audio.Trusted ? ", trusted" : string.Empty, audio.Listener.Heard, j.PublishesAudio ? "publishes" : "would publish", Audio.AudioShadow.Describe(audio.Rows))
                 : null,
             Finalizing = j.Finalizing,
             Finished = j.Finished,
@@ -83,14 +86,20 @@ public class ComsegController : ControllerBase
         return new StatusResponse { ComskipPath = ComsegPlugin.Config.ComskipPath, ProviderId = Providers.ComsegSegmentProvider.ProviderId, Jobs = jobs };
     }
 
-    /// <summary>Runs the configured Comskip with --help to prove the path works, and says which ini runs start from.</summary>
+    /// <summary>
+    /// Runs Comskip with --help to prove the path works, and says which ini runs
+    /// start from and what is wrong with the channel profiles: those of the
+    /// request, which the settings page fills from what it shows, or else the
+    /// saved ones.
+    /// </summary>
+    /// <param name="request">Settings to check in place of the saved ones; none checks the saved settings.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The banner, or the error, and the ini.</returns>
     [HttpPost("Check")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<CheckResponse>> Check(CancellationToken cancellationToken)
+    public async Task<ActionResult<CheckResponse>> Check([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CheckRequest? request, CancellationToken cancellationToken)
     {
-        var config = ComsegPlugin.Config;
+        var config = request?.Apply(ComsegPlugin.Config) ?? ComsegPlugin.Config;
         var (ok, text) = await _runner.ProbeAsync(config.ComskipPath, cancellationToken).ConfigureAwait(false);
         var profiles = config.Profiles ?? [];
         var problems = ProfileRules.Check(profiles);
@@ -272,7 +281,10 @@ public class ComsegController : ControllerBase
         /// <summary>Gets or sets a value indicating whether a live Comskip analyses the recording; its profile can turn that off.</summary>
         public bool LiveDetection { get; set; }
 
-        /// <summary>Gets or sets what the audio decision, run in shadow, would publish, or null when the recording is not listened to.</summary>
+        /// <summary>Gets or sets a value indicating whether the audio decision's rows are published, as the recording's profile asks, rather than kept in shadow.</summary>
+        public bool PublishAudio { get; set; }
+
+        /// <summary>Gets or sets what the audio decision publishes, or would publish in shadow, or null when the recording is not listened to.</summary>
         public string? Shadow { get; set; }
     }
 
@@ -318,6 +330,43 @@ public class ComsegController : ControllerBase
     {
         /// <summary>Gets or sets the channel's name in Jellyfin; empty forgets the recording's channel.</summary>
         public string? ChannelName { get; set; }
+    }
+
+    /// <summary>Settings to check in place of the saved ones: a field left out, or a blank executable, keeps the saved value.</summary>
+    public sealed class CheckRequest
+    {
+        /// <summary>Gets or sets the Comskip executable.</summary>
+        public string? ComskipPath { get; set; }
+
+        /// <summary>Gets or sets the comskip.ini to use instead of the built-in one; empty means the built-in one.</summary>
+        public string? IniPath { get; set; }
+
+        /// <summary>Gets or sets the channel profiles.</summary>
+        public IReadOnlyList<ChannelProfile>? Profiles { get; set; }
+
+        /// <summary>The saved configuration with this request's settings in place.</summary>
+        /// <param name="saved">The saved configuration, which is left as it is.</param>
+        /// <returns>A copy with the request's settings.</returns>
+        public PluginConfiguration Apply(PluginConfiguration saved)
+        {
+            var config = saved.Copy();
+            if (!string.IsNullOrWhiteSpace(ComskipPath))
+            {
+                config.ComskipPath = ComskipPath.Trim();
+            }
+
+            if (IniPath is not null)
+            {
+                config.IniPath = IniPath.Trim();
+            }
+
+            if (Profiles is not null)
+            {
+                config.Profiles = Profiles.Where(p => p is not null).ToArray();
+            }
+
+            return config;
+        }
     }
 
     /// <summary>The check response.</summary>
