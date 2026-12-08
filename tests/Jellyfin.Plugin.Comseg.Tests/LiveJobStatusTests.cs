@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+using Jellyfin.Plugin.Comseg.Audio;
+using Jellyfin.Plugin.Comseg.Comskip;
+using Jellyfin.Plugin.Comseg.Configuration;
+using Jellyfin.Plugin.Comseg.Edl;
+using Jellyfin.Plugin.Comseg.Live;
+using Jellyfin.Plugin.Comseg.Profiles;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace Jellyfin.Plugin.Comseg.Tests;
+
+/// <summary>Whether the rows stored for a recording are the audio decision's, as the status page says.</summary>
+public class LiveJobStatusTests
+{
+    private const string Media = "/dvr/A/A 2026_12_08_20_00_00.ts";
+
+    private static LiveJob Job(LiveCopy copy, bool publishAudio)
+    {
+        var settings = new RunSettings(
+            new PluginConfiguration(),
+            new ChannelProfile { Name = "ITV", Channels = "ITV*", PublishAudio = publishAudio },
+            new RecordingRecord(Media, "ITV 1", null, "A", null, "timer"),
+            new Dictionary<string, string>(),
+            []);
+        return new LiveJob(Media, "/tmp/comseg-test", new LiveBreakTracker(2, 20), copy, settings) { Audio = new AudioShadow([]) };
+    }
+
+    private static LiveCopy Copy() => new(new ScaledCopy(null!, NullLogger<ScaledCopy>.Instance), NullLogger.Instance, Media, Media + ".copy.ts", 0);
+
+    [Fact]
+    public void TheAudioRowsArePublishedUntilTheFinalPassReplacesThemWithItsOwnResult()
+    {
+        using var copy = Copy();
+        var job = Job(copy, publishAudio: true);
+        Assert.True(job.AudioRowsPublished);
+
+        job.FinalBreaks = [new Break(120, 300)];
+        Assert.False(job.AudioRowsPublished);
+        Assert.True(job.PublishesAudio);
+    }
+
+    [Fact]
+    public void AFinalPassThatKeptTheLiveRowsLeavesTheAudioRowsPublished()
+    {
+        using var copy = Copy();
+        var job = Job(copy, publishAudio: true);
+        job.FinalKeptLive = true;
+        job.FinalBreaks = [new Break(120, 300)];
+        Assert.True(job.AudioRowsPublished);
+    }
+
+    [Fact]
+    public void AProfileInShadowNeverHasTheAudioRowsPublished()
+    {
+        using var copy = Copy();
+        var job = Job(copy, publishAudio: false);
+        Assert.False(job.AudioRowsPublished);
+        job.FinalBreaks = [];
+        Assert.False(job.AudioRowsPublished);
+    }
+}

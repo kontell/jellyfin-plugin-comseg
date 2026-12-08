@@ -219,7 +219,7 @@
                             <div class="fieldDescription">How often the plugin looks at the recordings being written: for new ones, the live analyses and the newest audio.</div>
                         </div>
                         <div class="inputContainer" id="stallContainer">
-                            <input is="emby-input" type="number" id="txtStall" pattern="[0-9]*" min="1" max="1440" label="Stalled recording timeout (minutes)" />
+                            <input is="emby-input" type="number" id="txtStall" pattern="[0-9]*" min="1" max="6667" label="Stalled recording timeout (minutes)" />
                             <div class="fieldDescription">How long the live Comskip, and the copy it reads, wait for a recording that stopped growing before they give up.</div>
                         </div>
                         <div class="inputContainer">
@@ -329,9 +329,10 @@
                 };
             }
 
+            // Edits change the profile object in place, so it stays the same profile while it is edited.
             function syncEditor() {
                 if (current >= 0) {
-                    profiles[current] = readEditor();
+                    Object.assign(profiles[current], readEditor());
                 }
             }
 
@@ -488,8 +489,7 @@
                     + cell(jobState(j))
                     + '</tr>';
                 if (j.Shadow) {
-                    row += '<tr><td class="detailTableBodyCell comsegAudio" colspan="6">'
-                        + note((j.PublishAudio ? 'Audio decision, published: ' : 'Audio decision, in shadow: ') + j.Shadow) + '</td></tr>';
+                    row += '<tr><td class="detailTableBodyCell comsegAudio" colspan="6">' + note('Audio decision: ' + j.Shadow) + '</td></tr>';
                 }
 
                 return row;
@@ -594,17 +594,22 @@
                     return;
                 }
 
-                var index = current;
+                // The dialog does not hold the keyboard, so the list can change while it is open:
+                // remove the profile asked about, wherever it now is, and keep showing the one shown.
+                var target = profiles[current];
                 var remove = function (ok) {
-                    if (!ok || index !== current) {
+                    var index = profiles.indexOf(target);
+                    if (!ok || index < 0) {
                         return;
                     }
 
+                    var shown = profiles[current];
                     profiles.splice(index, 1);
                     renderPicker();
-                    showProfile(Math.min(index, profiles.length - 1));
+                    var keep = profiles.indexOf(shown);
+                    showProfile(keep >= 0 ? keep : Math.min(index, profiles.length - 1));
                 };
-                var text = 'Delete the profile ' + profileLabel(index) + '? It is gone once you save.';
+                var text = 'Delete the profile ' + profileLabel(current) + '? It is gone once you save.';
                 if (typeof Dashboard.confirm === 'function') {
                     Dashboard.confirm(text, 'Delete profile', remove);
                 } else {

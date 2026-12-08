@@ -931,7 +931,10 @@ public sealed class RecordingWatcher : BackgroundService
                 }
 
                 // From here on every store, this one and any repair after a
-                // prune, uses the final result.
+                // prune, uses the final result. Whether it kept the live rows
+                // is set first, so the status never reads the live rows as
+                // replaced in between.
+                job.FinalKeptLive = kept;
                 job.FinalBreaks = breaks;
                 if (await ReconcileAsync(job, null).ConfigureAwait(false) == 0 && !kept)
                 {
