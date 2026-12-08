@@ -773,6 +773,11 @@ public sealed class RecordingWatcher : BackgroundService
             var changes = await _store.PublishAsync(item, breaks, why, final is not null).ConfigureAwait(false);
             job.Published = breaks.Count;
             job.StoreError = null;
+            if (final is not null)
+            {
+                job.FinalStored = true;
+            }
+
             return changes;
         }
         catch (Exception ex)
@@ -931,9 +936,9 @@ public sealed class RecordingWatcher : BackgroundService
                 }
 
                 // From here on every store, this one and any repair after a
-                // prune, uses the final result. Whether it kept the live rows
-                // is set first, so the status never reads the live rows as
-                // replaced in between.
+                // prune, uses the final result. The status counts the audio
+                // rows as replaced once a store of it succeeds, unless it is
+                // the live rows kept.
                 job.FinalKeptLive = kept;
                 job.FinalBreaks = breaks;
                 if (await ReconcileAsync(job, null).ConfigureAwait(false) == 0 && !kept)

@@ -29,13 +29,18 @@ public class LiveJobStatusTests
     private static LiveCopy Copy() => new(new ScaledCopy(null!, NullLogger<ScaledCopy>.Instance), NullLogger.Instance, Media, Media + ".copy.ts", 0);
 
     [Fact]
-    public void TheAudioRowsArePublishedUntilTheFinalPassReplacesThemWithItsOwnResult()
+    public void TheAudioRowsArePublishedUntilTheFinalPassStoresItsOwnResult()
     {
         using var copy = Copy();
         var job = Job(copy, publishAudio: true);
         Assert.True(job.AudioRowsPublished);
 
+        // The final result is kept before it is stored; a store that waits or
+        // fails leaves the audio rows in place, and the status says so.
         job.FinalBreaks = [new Break(120, 300)];
+        Assert.True(job.AudioRowsPublished);
+
+        job.FinalStored = true;
         Assert.False(job.AudioRowsPublished);
         Assert.True(job.PublishesAudio);
     }
@@ -47,6 +52,7 @@ public class LiveJobStatusTests
         var job = Job(copy, publishAudio: true);
         job.FinalKeptLive = true;
         job.FinalBreaks = [new Break(120, 300)];
+        job.FinalStored = true;
         Assert.True(job.AudioRowsPublished);
     }
 
@@ -57,6 +63,7 @@ public class LiveJobStatusTests
         var job = Job(copy, publishAudio: false);
         Assert.False(job.AudioRowsPublished);
         job.FinalBreaks = [];
+        job.FinalStored = true;
         Assert.False(job.AudioRowsPublished);
     }
 }

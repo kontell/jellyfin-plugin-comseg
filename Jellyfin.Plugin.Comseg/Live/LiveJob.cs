@@ -25,6 +25,7 @@ public sealed class LiveJob
     private Guid? _claimed;
     private volatile BaseItem? _item;
     private volatile IReadOnlyList<Break>? _finalBreaks;
+    private volatile bool _finalStored;
     private long _closedWriteTicks;
     private long _lastPruneTicks;
 
@@ -110,11 +111,23 @@ public sealed class LiveJob
     public bool FinalKeptLive { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether the rows stored for the recording are
-    /// the audio decision's: it publishes, and no final pass has replaced its
-    /// rows with a result of its own.
+    /// Gets or sets a value indicating whether the final pass's breaks have
+    /// been stored. They are kept as the result first and stored after, and a
+    /// store can wait, fail or find no library item yet; until one succeeds,
+    /// the rows stored are the ones before.
     /// </summary>
-    public bool AudioRowsPublished => PublishesAudio && (FinalBreaks is null || FinalKeptLive);
+    public bool FinalStored
+    {
+        get => _finalStored;
+        set => _finalStored = value;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the rows stored for the recording are
+    /// the audio decision's: it publishes, and no final pass has stored a
+    /// result of its own in their place.
+    /// </summary>
+    public bool AudioRowsPublished => PublishesAudio && (!FinalStored || FinalKeptLive);
 
     /// <summary>
     /// Gets the confirmed live breaks once there is anything to store:
