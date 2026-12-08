@@ -212,7 +212,7 @@ public class ComsegController : ControllerBase
             Profile = j.Settings.ProfileName,
             LiveDetection = j.AnalysesLive,
             PublishAudio = audioPublished,
-            Shadow = j.Audio is { } audio ? AudioStatus(audio, audioPublished, j.PublishesAudio) : null,
+            Shadow = j.Audio is { } audio ? AudioStatus(audio, audioPublished, j.PublishesAudio, j.StoreError is not null) : null,
             Finalizing = j.Finalizing,
             Finished = j.Finished,
             LastError = Problems(j),
@@ -222,12 +222,19 @@ public class ComsegController : ControllerBase
     /// <summary>
     /// What the audio decision gives, and whether clients see it: its rows are
     /// published, were published until the final pass replaced them with a
-    /// result of its own, or are kept in shadow.
+    /// result of its own, or are kept in shadow. A store deletes rows before it
+    /// creates their replacements, so after one that failed the rows Jellyfin
+    /// holds are not known until the next store succeeds.
     /// </summary>
-    private static string AudioStatus(Audio.AudioShadow audio, bool published, bool publishes)
+    /// <param name="audio">The audio decision.</param>
+    /// <param name="published">Whether the rows stored are the audio decision's.</param>
+    /// <param name="publishes">Whether the recording's profile publishes the audio decision's rows.</param>
+    /// <param name="storeFailed">Whether the last store failed, possibly part way.</param>
+    /// <returns>The text for the status.</returns>
+    internal static string AudioStatus(Audio.AudioShadow audio, bool published, bool publishes, bool storeFailed)
     {
         var rows = Audio.AudioShadow.Describe(audio.Rows);
-        var verdict = published ? "publishes " + rows
+        var verdict = published ? (storeFailed ? "publishes " + rows + ", but the last store failed, so Jellyfin may hold only some of them" : "publishes " + rows)
             : publishes ? "published " + rows + " while recording, until the final pass replaced them"
             : "would publish " + rows;
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} kept recordings{1}; heard {2:0} s; {3}", audio.Listener.StoredCount, audio.Trusted ? ", trusted" : string.Empty, audio.Listener.Heard, verdict);
@@ -301,7 +308,7 @@ public class ComsegController : ControllerBase
         /// <summary>Gets or sets a value indicating whether a live Comskip analyses the recording; its profile can turn that off.</summary>
         public bool LiveDetection { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether the rows stored for the recording are the audio decision's: its profile publishes them, and no final pass has stored a result of its own in their place.</summary>
+        /// <summary>Gets or sets a value indicating whether the rows stored for the recording are the audio decision's: its profile publishes them, and no final pass has stored a result of its own in their place. After a store that failed, which <see cref="LastError"/> reports, Jellyfin may hold only some of them.</summary>
         public bool PublishAudio { get; set; }
 
         /// <summary>Gets or sets what the audio decision gives, and whether its rows are published, were until the final pass replaced them, or are kept in shadow; null when the recording is not listened to.</summary>

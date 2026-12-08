@@ -68,6 +68,20 @@ public sealed class SegmentStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AStoreThatFailsAfterADeleteThrowsWithTheRowsPartWay()
+    {
+        // The status reads a thrown store as one whose rows are not known: the
+        // row it deleted is gone and its replacement never came.
+        var moved = _segments.Add(_item.Id, Comseg, 300, 400);
+        _segments.FailCreates = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _store.PublishAsync(_item, new List<Break> { new(300, 430) }, "test", final: true));
+
+        Assert.DoesNotContain(_segments.Rows, r => r.Id == moved.Id);
+        Assert.DoesNotContain(_segments.Rows, r => r.ItemId == _item.Id);
+    }
+
+    [Fact]
     public async Task LiveBreaksStayProvisionalUntilAFullPassStoresItsResult()
     {
         await _store.PublishAsync(_item, new List<Break> { new(100, 160) }, "test", final: false);
@@ -103,6 +117,9 @@ public sealed class SegmentStoreTests : IDisposable
 
         public List<Row> Rows { get; } = new();
 
+        /// <summary>Gets or sets a value indicating whether creating a row fails, as a database error would.</summary>
+        public bool FailCreates { get; set; }
+
         public Row Add(Guid itemId, string provider, double start, double end)
         {
             var row = new Row(Guid.NewGuid(), itemId, provider, start, end);
@@ -112,6 +129,11 @@ public sealed class SegmentStoreTests : IDisposable
 
         public Task<MediaSegmentDto> CreateSegmentAsync(MediaSegmentDto mediaSegment, string segmentProviderId)
         {
+            if (FailCreates)
+            {
+                throw new InvalidOperationException("the database refused the row");
+            }
+
             var provider = _providers.Single(p => IdOf(p) == segmentProviderId);
             Rows.Add(new Row(mediaSegment.Id, mediaSegment.ItemId, provider, mediaSegment.StartTicks / (double)TimeSpan.TicksPerSecond, mediaSegment.EndTicks / (double)TimeSpan.TicksPerSecond));
             return Task.FromResult(mediaSegment);

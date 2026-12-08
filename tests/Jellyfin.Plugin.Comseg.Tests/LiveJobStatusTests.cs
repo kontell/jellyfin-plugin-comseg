@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jellyfin.Plugin.Comseg.Api;
 using Jellyfin.Plugin.Comseg.Audio;
 using Jellyfin.Plugin.Comseg.Comskip;
 using Jellyfin.Plugin.Comseg.Configuration;
@@ -65,5 +66,15 @@ public class LiveJobStatusTests
         job.FinalBreaks = [];
         job.FinalStored = true;
         Assert.False(job.AudioRowsPublished);
+    }
+
+    [Fact]
+    public void TheStatusSaysWhichRowsClientsSeeAndWhenAFailedStoreLeavesThemUnknown()
+    {
+        var audio = new AudioShadow([]);
+        Assert.EndsWith("; publishes no breaks", ComsegController.AudioStatus(audio, published: true, publishes: true, storeFailed: false), System.StringComparison.Ordinal);
+        Assert.EndsWith("; publishes no breaks, but the last store failed, so Jellyfin may hold only some of them", ComsegController.AudioStatus(audio, published: true, publishes: true, storeFailed: true), System.StringComparison.Ordinal);
+        Assert.EndsWith("; published no breaks while recording, until the final pass replaced them", ComsegController.AudioStatus(audio, published: false, publishes: true, storeFailed: false), System.StringComparison.Ordinal);
+        Assert.EndsWith("; would publish no breaks", ComsegController.AudioStatus(audio, published: false, publishes: false, storeFailed: true), System.StringComparison.Ordinal);
     }
 }
