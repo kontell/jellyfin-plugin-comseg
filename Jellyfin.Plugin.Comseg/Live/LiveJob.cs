@@ -106,6 +106,16 @@ public sealed class LiveJob
         set => _finalBreaks = value;
     }
 
+    /// <summary>Gets or sets a value indicating whether the final pass found no breaks and kept the live ones as its result; set before <see cref="FinalBreaks"/>.</summary>
+    public bool FinalKeptLive { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the rows stored for the recording are
+    /// the audio decision's: it publishes, and no final pass has replaced its
+    /// rows with a result of its own.
+    /// </summary>
+    public bool AudioRowsPublished => PublishesAudio && (FinalBreaks is null || FinalKeptLive);
+
     /// <summary>
     /// Gets the confirmed live breaks once there is anything to store:
     /// something confirmed, or rows stored earlier that a withdrawal has to

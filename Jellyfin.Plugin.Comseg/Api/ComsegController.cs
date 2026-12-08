@@ -61,28 +61,7 @@ public class ComsegController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult<StatusResponse> GetStatus()
     {
-        var jobs = _watcher.Snapshot().Select(j => new JobStatus
-        {
-            Path = j.Path,
-            ItemId = j.Item?.Id,
-            Name = j.Item?.Name,
-            StartedUtc = j.StartedUtc,
-            Analyses = j.Tracker.Passes,
-            Confirmed = j.Tracker.Confirmed.Count,
-            Published = j.Published,
-            ProcessRunning = j.Process is not null && !j.Process.HasExited,
-            CopyHeight = j.Copy.Height,
-            Channel = j.Settings.Record?.ChannelName,
-            Profile = j.Settings.ProfileName,
-            LiveDetection = j.AnalysesLive,
-            PublishAudio = j.PublishesAudio,
-            Shadow = j.Audio is { } audio
-                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} kept recordings{1}; heard {2:0} s; {3} {4}", audio.Listener.StoredCount, audio.Trusted ? ", trusted" : string.Empty, audio.Listener.Heard, j.PublishesAudio ? "publishes" : "would publish", Audio.AudioShadow.Describe(audio.Rows))
-                : null,
-            Finalizing = j.Finalizing,
-            Finished = j.Finished,
-            LastError = Problems(j),
-        }).ToList();
+        var jobs = _watcher.Snapshot().Select(ToStatus).ToList();
         return new StatusResponse { ComskipPath = ComsegPlugin.Config.ComskipPath, ProviderId = Providers.ComsegSegmentProvider.ProviderId, Jobs = jobs };
     }
 
@@ -213,6 +192,47 @@ public class ComsegController : ControllerBase
         return Accepted();
     }
 
+    /// <summary>A live job's status.</summary>
+    private static JobStatus ToStatus(LiveJob j)
+    {
+        // Read once: the final pass can replace the audio rows while this runs.
+        var audioPublished = j.AudioRowsPublished;
+        return new JobStatus
+        {
+            Path = j.Path,
+            ItemId = j.Item?.Id,
+            Name = j.Item?.Name,
+            StartedUtc = j.StartedUtc,
+            Analyses = j.Tracker.Passes,
+            Confirmed = j.Tracker.Confirmed.Count,
+            Published = j.Published,
+            ProcessRunning = j.Process is not null && !j.Process.HasExited,
+            CopyHeight = j.Copy.Height,
+            Channel = j.Settings.Record?.ChannelName,
+            Profile = j.Settings.ProfileName,
+            LiveDetection = j.AnalysesLive,
+            PublishAudio = audioPublished,
+            Shadow = j.Audio is { } audio ? AudioStatus(audio, audioPublished, j.PublishesAudio) : null,
+            Finalizing = j.Finalizing,
+            Finished = j.Finished,
+            LastError = Problems(j),
+        };
+    }
+
+    /// <summary>
+    /// What the audio decision gives, and whether clients see it: its rows are
+    /// published, were published until the final pass replaced them with a
+    /// result of its own, or are kept in shadow.
+    /// </summary>
+    private static string AudioStatus(Audio.AudioShadow audio, bool published, bool publishes)
+    {
+        var rows = Audio.AudioShadow.Describe(audio.Rows);
+        var verdict = published ? "publishes " + rows
+            : publishes ? "published " + rows + " while recording, until the final pass replaced them"
+            : "would publish " + rows;
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} kept recordings{1}; heard {2:0} s; {3}", audio.Listener.StoredCount, audio.Trusted ? ", trusted" : string.Empty, audio.Listener.Heard, verdict);
+    }
+
     /// <summary>A job's problems for the status page: storing the breaks first, then Comskip, then the scaled copy.</summary>
     private static string? Problems(LiveJob job)
     {
@@ -281,10 +301,10 @@ public class ComsegController : ControllerBase
         /// <summary>Gets or sets a value indicating whether a live Comskip analyses the recording; its profile can turn that off.</summary>
         public bool LiveDetection { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether the audio decision's rows are published, as the recording's profile asks, rather than kept in shadow.</summary>
+        /// <summary>Gets or sets a value indicating whether the rows stored for the recording are the audio decision's: its profile publishes them, and no final pass has replaced them with a result of its own.</summary>
         public bool PublishAudio { get; set; }
 
-        /// <summary>Gets or sets what the audio decision publishes, or would publish in shadow, or null when the recording is not listened to.</summary>
+        /// <summary>Gets or sets what the audio decision gives, and whether its rows are published, were until the final pass replaced them, or are kept in shadow; null when the recording is not listened to.</summary>
         public string? Shadow { get; set; }
     }
 
