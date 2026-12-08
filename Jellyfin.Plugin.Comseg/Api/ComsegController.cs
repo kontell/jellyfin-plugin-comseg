@@ -301,7 +301,7 @@ public class ComsegController : ControllerBase
         /// <summary>Gets or sets a value indicating whether a live Comskip analyses the recording; its profile can turn that off.</summary>
         public bool LiveDetection { get; set; }
 
-        /// <summary>Gets or sets a value indicating whether the rows stored for the recording are the audio decision's: its profile publishes them, and no final pass has replaced them with a result of its own.</summary>
+        /// <summary>Gets or sets a value indicating whether the rows stored for the recording are the audio decision's: its profile publishes them, and no final pass has stored a result of its own in their place.</summary>
         public bool PublishAudio { get; set; }
 
         /// <summary>Gets or sets what the audio decision gives, and whether its rows are published, were until the final pass replaced them, or are kept in shadow; null when the recording is not listened to.</summary>
