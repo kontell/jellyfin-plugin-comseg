@@ -65,7 +65,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets how many hours a catchup download waits for Jellyfin to stop using the IPTV connection before it gives up.</summary>
     public int CatchupMaxWaitHours { get; set; } = 12;
 
-    /// <summary>Gets or sets a value indicating whether the plugin keeps each finished recording's audio fingerprint per channel and, while a recording is written, works out from it the rows it would publish, in the log and on the status page only.</summary>
+    /// <summary>Gets or sets a value indicating whether the plugin keeps each finished recording's audio fingerprint per channel and, while a recording is written, works out from it the rows it would publish: in the log and on the status page, and published for the channels whose profile asks for it.</summary>
     public bool EnableAudioEvidence { get; set; } = true;
 
     /// <summary>Gets or sets the channel profiles, in the order they are tried.</summary>

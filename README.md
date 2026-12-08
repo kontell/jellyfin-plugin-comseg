@@ -89,7 +89,7 @@ These need permission to manage live TV recordings. The request body is `Channel
 
 ```
 GET  /Comseg/Status          live jobs and the configured binary
-POST /Comseg/Check           run the configured Comskip with --help
+POST /Comseg/Check           run Comskip with --help, and check the ini and the profiles: the saved settings, or ComskipPath, IniPath and Profiles from the body
 POST /Comseg/Detect/{itemId} queue a full pass over a finished recording (202)
 GET  /Comseg/Recording/{itemId}          the recording's channel, its playlist groups, its profile and the settings its passes use
 POST /Comseg/Recording/{itemId}/Channel  set the recording's channel: {"ChannelName": "RTE One"}; empty forgets it
