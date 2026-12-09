@@ -28,8 +28,8 @@ Dashboard → Plugins → Comseg. The page groups the settings into the sections
 | Shortest break published | 20 s | |
 | Extra recording folders | none | Folders outside Jellyfin's own recording paths whose videos count as recordings, separated by semicolons. |
 | **Scaled copy** | | |
-| Analysis height | As recorded | *720p copy* or *480p copy* has Comskip analyse a copy the GPU scales down through VA-API, made as the recording is written and used again for the final pass. It costs a fraction of a core, where decoding a UHD recording costs Comskip several. An HDR recording's copy is tone mapped to SDR as well, as Jellyfin does on AMD: read as SDR, an HDR picture is too flat for Comskip to find the channel logo. Recordings that are neither taller than the copy nor HDR are analysed as they are, and so is a recording whose copy fails. |
-| GPU device | `/dev/dri/renderD128` | The VA-API render device that makes the copy. The user Jellyfin runs as needs access to it, as it does for hardware transcoding. Tone mapping an HDR copy also needs a Vulkan driver for it (Mesa's RADV on AMD), as Jellyfin's own tone mapping does. |
+| Analysis height | As recorded | *720p copy* or *480p copy* has Comskip analyse a copy the GPU scales down through VA-API, made as the recording is written and used again for the final pass. It costs a fraction of a core, where decoding a UHD recording costs Comskip several. An HDR recording's copy is tone mapped to SDR as well, through Vulkan, one of the ways Jellyfin does it: read as SDR, an HDR picture is too flat for Comskip to find the channel logo. Recordings that are neither taller than the copy nor HDR are analysed as they are, and so is a recording whose copy fails. |
+| GPU device | `/dev/dri/renderD128` | The VA-API render device that makes the copy. The user Jellyfin runs as needs access to it, as it does for hardware transcoding. Tone mapping an HDR copy also needs a Vulkan driver for it, as Jellyfin's own Vulkan tone mapping does. |
 | **Audio evidence** | | |
 | Use audio evidence | on | Keeps each finished recording's audio fingerprint per channel and, while a recording is written, works out the rows the audio says to publish: in the log and the status, and published for the channels whose profile asks for it; see [Audio evidence](#audio-evidence). |
 | **Channel profiles** | | See [Channel profiles](#channel-profiles). |
@@ -54,8 +54,8 @@ A finished Jellyfin recording does not say which channel it came from, so the pl
 
 | Profile setting | |
 | --- | --- |
-| Channels | Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, so `RTÉ One` also matches a channel the playlist calls `RTE One`, and `*` matches any text, as in `Sky Sports*`. |
-| Playlist groups | Groups from the M3U tuner's playlist, separated by semicolons and matched as channel names are. A channel's groups are its `group-title` split at semicolons, as Kodi's IPTV Simple client reads it, so `group-title="Sport;Sky Sports"` puts a channel in `Sport` and in `Sky Sports`. A channel in any of the groups uses the profile, as does a channel listed by name. Recordings noted before this setting existed, or while the playlist could not be read, go by the name alone; setting the channel through the API below reads the groups again. |
+| Channels | Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, so `Télé One` also matches a channel the playlist calls `Tele One`, and `*` matches any text, as in `Sports*`. |
+| Playlist groups | Groups from the M3U tuner's playlist, separated by semicolons and matched as channel names are. A channel's groups are its `group-title` split at semicolons, as Kodi's IPTV Simple client reads it, so `group-title="Sport;Football"` puts a channel in `Sport` and in `Football`. A channel in any of the groups uses the profile, as does a channel listed by name. Recordings noted before this setting existed, or while the playlist could not be read, go by the name alone; setting the channel through the API below reads the groups again. |
 | Comskip ini keys | `key=value` pairs separated by semicolons, laid over the base ini for these channels. The run-mode keys the plugin sets are applied after them and win; *Check Comskip* lists any key a profile sets that is left out for that reason. |
 | Analysis height | *General setting* uses the one above; *As recorded*, a 720p or a 480p copy overrides it for these channels. |
 | Detect while recording | Off: these recordings get only the full pass, once they finish. |
@@ -65,7 +65,7 @@ A finished Jellyfin recording does not say which channel it came from, so the pl
 
 Keys that have mattered:
 
-- **A logo at the bottom of the picture**, as on RTÉ News: the built-in `ticker_tape_percentage=15` hides it, Comskip settles on something else or on no logo, and breaks are missed. `ticker_tape_percentage=0` for those channels.
+- **A logo at the bottom of the picture**, as on some news channels: the built-in `ticker_tape_percentage=15` hides it, Comskip settles on something else or on no logo, and breaks are missed. `ticker_tape_percentage=0` for those channels.
 - **A provider watermark in a bottom corner**, as on some IPTV sports feeds: keep the built-in mask, or Comskip takes the watermark, which stays on through the adverts, for the logo.
 
 ## Audio evidence
@@ -78,7 +78,7 @@ From that and Comskip's analyses the plugin works out the rows it would publish:
 
 The status on the settings page lists, for each recording in progress, how many kept recordings it is matched against and the rows the audio decision gives, marked as published or in shadow.
 
-A channel profile with *Publish from audio evidence* on publishes those rows instead, while its recordings are written; the final pass still replaces them. On the 15 November ITV broadcast, matched against three earlier ITV recordings, every break reached clients 4 to 14 s after it started, against a minute or more from Comskip's analyses, and no row covered more than 1.5 s of the programme. A channel whose recordings share little audio, such as Sky's NFL coverage from game to game, gains less, and is better left in shadow until it has more history. With the Comseg build of Comskip, an analysis made without the channel logo has its Comskip-only breaks held for the final pass on channels with audio history.
+A channel profile with *Publish from audio evidence* on publishes those rows instead, while its recordings are written; the final pass still replaces them. On one rugby broadcast, matched against three earlier recordings from the same channel, every break reached clients 4 to 14 s after it started, against a minute or more from Comskip's analyses, and no row covered more than 1.5 s of the programme. A channel whose recordings share little audio from one to the next gains less, and is better left in shadow until it has more history. With the Comseg build of Comskip, an analysis made without the channel logo has its Comskip-only breaks held for the final pass on channels with audio history.
 
 ## Catchup
 
@@ -88,7 +88,7 @@ The server finds the channel in its M3U tuner's playlist by name, then by number
 
 Downloads run one at a time. IPTV accounts allow few connections, so a download waits while Jellyfin is recording, has a recording due before the download would finish, or is showing live TV, and stops to wait again if one of those starts. It cannot see viewing that does not go through this server.
 
-The provider's archive must be Flussonic-style: a channel URL ending in `NAME.m3u8`, whose archive answers `archive-<start>-<seconds>.m3u8`. The plugin checks the archive's playlist before downloading, because such archives answer a wrong token, a time outside the archive or a start in the future with HTTP 200 and a stand-in video or the live channel. Jobs are kept in memory, so a server restart drops the queue.
+The provider's channel URLs must end in `NAME.m3u8`, with an archive that answers `archive-<start>-<seconds>.m3u8`. The plugin checks the archive's playlist before downloading, because such archives answer a wrong token, a time outside the archive or a start in the future with HTTP 200 and a stand-in video or the live channel. Jobs are kept in memory, so a server restart drops the queue.
 
 ```
 POST   /Comseg/Catchup        queue a programme (202 with the job; 400, 404, 409 or 503 with the reason)
@@ -105,7 +105,7 @@ GET  /Comseg/Status          live jobs and the configured binary
 POST /Comseg/Check           run Comskip with --help, and check the ini and the profiles: the saved settings, or ComskipPath, IniPath and Profiles from the body
 POST /Comseg/Detect/{itemId} queue a full pass over a finished recording (202)
 GET  /Comseg/Recording/{itemId}          the recording's channel, its playlist groups, its profile and the settings its passes use
-POST /Comseg/Recording/{itemId}/Channel  set the recording's channel: {"ChannelName": "RTE One"}; empty forgets it
+POST /Comseg/Recording/{itemId}/Channel  set the recording's channel: {"ChannelName": "Tele One"}; empty forgets it
 ```
 
 Clients read segments through Jellyfin's own `GET /MediaSegments/{itemId}?includeSegmentTypes=Commercial`. Rows are replaced rather than edited when a break changes, so re-fetch by item; never cache by segment id.

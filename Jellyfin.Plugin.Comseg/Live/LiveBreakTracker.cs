@@ -15,8 +15,8 @@ namespace Jellyfin.Plugin.Comseg.Live;
 /// Withdrawal is symmetric: a published break stays until the same number
 /// of consecutive analyses have not reported it, so one analysis changing
 /// its mind mid-break does not delete and re-create the row. Measured on a
-/// full NFL broadcast: every one-pass false break vanished on the next
-/// pass, and real starts held to within 0.1 s from first sight.
+/// full American football broadcast: every one-pass false break vanished on
+/// the next pass, and real starts held to within 0.1 s from first sight.
 /// </summary>
 public sealed class LiveBreakTracker
 {

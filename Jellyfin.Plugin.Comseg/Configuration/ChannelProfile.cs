@@ -14,7 +14,7 @@ public class ChannelProfile
     /// <summary>
     /// Gets or sets the channels it applies to, as Jellyfin names them,
     /// separated by semicolons or lines. Case is ignored, and * stands for any
-    /// text: "Sky Sports*" matches every channel whose name begins that way.
+    /// text: "Sports*" matches every channel whose name begins that way.
     /// </summary>
     public string Channels { get; set; } = string.Empty;
 

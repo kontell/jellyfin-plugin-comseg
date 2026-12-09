@@ -25,8 +25,8 @@ namespace Jellyfin.Plugin.Comseg.Comskip;
 /// in the recording: on a 3 h 40 min game all 27 breaks matched, most of
 /// their starts to the hundredth of a second.
 ///
-/// An HDR recording's copy is tone mapped to SDR as well, the way Jellyfin
-/// does it on AMD: through Vulkan, with libplacebo. Comskip reads an HDR
+/// An HDR recording's copy is tone mapped to SDR as well, one of the ways
+/// Jellyfin can: through Vulkan, with libplacebo. Comskip reads an HDR
 /// picture as if it were SDR, flat and dim, and on a UHD game it found the
 /// channel logo in too few frames to use it, so it found no breaks at all.
 ///
@@ -253,7 +253,7 @@ public sealed class ScaledCopy
         string filter;
         if (hdr)
         {
-            // Jellyfin's tone mapping on AMD: the scaled frames, still 10-bit, reach
+            // Jellyfin's Vulkan tone mapping: the scaled frames, still 10-bit, reach
             // libplacebo on Vulkan by way of DRM, and go back to VA-API to be encoded.
             args.AddRange(new[]
             {

@@ -12,16 +12,16 @@ public class CatchupTests
 {
     private const string Playlist =
         "#EXTM3U\r\n"
-        + "#EXTINF:-1 tvg-id=\"itv1.uk\" tvg-chno=\"101\" timeshift=\"7\" group-title=\"Entertainment\",ITV 1\r\n"
+        + "#EXTINF:-1 tvg-id=\"robin1.uk\" tvg-chno=\"101\" timeshift=\"7\" group-title=\"Entertainment\",Robin 1\r\n"
         + "http://tv.example/ch0001/index.m3u8?token=a\r\n"
-        + "#EXTINF:-1 tvg-chno=\"104\" timeshift=\"7\",ITV 4\r\n"
+        + "#EXTINF:-1 tvg-chno=\"104\" timeshift=\"7\",Robin 4\r\n"
         + "#EXTVLCOPT:http-user-agent=x\r\n"
         + "http://tv.example/ch0002/mono.m3u8?token=b\r\n"
-        + "#EXTINF:-1 tvg-chno=\"24\" timeshift=\"0\",84. Sky Sports UHD 1\r\n"
+        + "#EXTINF:-1 tvg-chno=\"24\" timeshift=\"0\",84. Falcon Sports UHD 1\r\n"
         + "http://tv.example/ch0003/index.m3u8?token=c\r\n"
         + "#EXTINF:-1 tvg-name=\"Named Only\",\r\n"
         + "https://other.example/live/stream.m3u8\r\n"
-        + "#EXTINF:-1 tvg-chno=\"200\",ITV 1\r\n"
+        + "#EXTINF:-1 tvg-chno=\"200\",Robin 1\r\n"
         + "http://tv.example/ch0009/index.m3u8?token=d\r\n";
 
     [Fact]
@@ -29,12 +29,12 @@ public class CatchupTests
     {
         var entries = Archive.ParsePlaylist(Playlist);
         Assert.Equal(5, entries.Count);
-        Assert.Equal(new PlaylistEntry("ITV 1", "101", 7, "http://tv.example/ch0001/index.m3u8?token=a", "Entertainment"), entries[0]);
-        Assert.Equal("ITV 4", entries[1].Name);
+        Assert.Equal(new PlaylistEntry("Robin 1", "101", 7, "http://tv.example/ch0001/index.m3u8?token=a", "Entertainment"), entries[0]);
+        Assert.Equal("Robin 4", entries[1].Name);
         Assert.Equal("http://tv.example/ch0002/mono.m3u8?token=b", entries[1].Url);
 
         // A leading number is dropped from the name, as Jellyfin drops it.
-        Assert.Equal("Sky Sports UHD 1", entries[2].Name);
+        Assert.Equal("Falcon Sports UHD 1", entries[2].Name);
         Assert.Equal(0, entries[2].ArchiveDays);
         Assert.Equal("Named Only", entries[3].Name);
         Assert.Null(entries[3].Number);
@@ -44,15 +44,15 @@ public class CatchupTests
     public void TheNameDecidesAndTheNumberBreaksTies()
     {
         var entries = Archive.ParsePlaylist(Playlist);
-        Assert.Equal("ch0002", Archive.Find(entries, "itv 4", null)!.Url.Split('/')[3]);
+        Assert.Equal("ch0002", Archive.Find(entries, "robin 4", null)!.Url.Split('/')[3]);
 
-        // Two "ITV 1" entries: the number picks one, and without it there is no answer.
-        Assert.Equal("101", Archive.Find(entries, "ITV 1", "101")!.Number);
-        Assert.Equal("200", Archive.Find(entries, "ITV 1", "200.0")!.Number);
-        Assert.Null(Archive.Find(entries, "ITV 1", null));
+        // Two "Robin 1" entries: the number picks one, and without it there is no answer.
+        Assert.Equal("101", Archive.Find(entries, "Robin 1", "101")!.Number);
+        Assert.Equal("200", Archive.Find(entries, "Robin 1", "200.0")!.Number);
+        Assert.Null(Archive.Find(entries, "Robin 1", null));
 
         // A name the playlist does not have falls back to the number.
-        Assert.Equal("ITV 4", Archive.Find(entries, "My ITV4", "104")!.Name);
+        Assert.Equal("Robin 4", Archive.Find(entries, "My Robin4", "104")!.Name);
         Assert.Null(Archive.Find(entries, "Nothing", "999"));
     }
 
@@ -141,10 +141,10 @@ public class CatchupTests
     {
         static string Valid(string name) => name.Replace(':', ' ');
         var start = new DateTime(2026, 11, 14, 13, 40, 0, DateTimeKind.Utc);
-        var (folder, fileBase) = RecordingFiles.Paths("/dvr", "Wales v New Zealand: Nations Championship", start, Valid);
-        Assert.Equal("/dvr/Wales v New Zealand  Nations Championship", folder);
+        var (folder, fileBase) = RecordingFiles.Paths("/dvr", "North v South: Cup Final", start, Valid);
+        Assert.Equal("/dvr/North v South  Cup Final", folder);
         var stamp = start.ToLocalTime().ToString("yyyy_MM_dd_HH_mm_ss", System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal(folder + "/Wales v New Zealand  Nations Championship " + stamp, fileBase);
+        Assert.Equal(folder + "/North v South  Cup Final " + stamp, fileBase);
     }
 
     [Fact]

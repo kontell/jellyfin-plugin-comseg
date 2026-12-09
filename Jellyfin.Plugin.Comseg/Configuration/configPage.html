@@ -138,11 +138,11 @@
                         </div>
                         <div class="inputContainer">
                             <input is="emby-input" type="text" id="profChannels" label="Channels" />
-                            <div class="fieldDescription">Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, and * matches any text, as in Sky Sports*.</div>
+                            <div class="fieldDescription">Channel names as Jellyfin shows them, separated by semicolons. Case and accents are ignored, and * matches any text, as in Sports*.</div>
                         </div>
                         <div class="inputContainer">
                             <input is="emby-input" type="text" id="profGroups" label="Playlist groups" />
-                            <div class="fieldDescription">Groups from the M3U tuner's playlist (its group-title), separated by semicolons, matched as channel names are. A group-title of Sport;Sky Sports puts a channel in Sport and in Sky Sports. A channel in any of them uses this profile, as does a channel listed above.</div>
+                            <div class="fieldDescription">Groups from the M3U tuner's playlist (its group-title), separated by semicolons, matched as channel names are. A group-title of Sport;Football puts a channel in Sport and in Football. A channel in any of them uses this profile, as does a channel listed above.</div>
                             <div id="profWarning" class="fieldDescription comsegWarning" hidden><span class="material-icons warning" aria-hidden="true"></span>This profile lists no channels or playlist groups, so it never applies.</div>
                         </div>
                         <div class="inputContainer">
@@ -192,7 +192,7 @@
                             <input is="emby-checkbox" type="checkbox" id="chkCatchup" />
                             <span>Save programmes from the IPTV archive</span>
                         </label>
-                        <div class="fieldDescription checkboxDescription">Let clients, such as the Catchup Download add-on for Kodi, save a finished programme from the M3U provider's catchup archive into the recordings. Users need permission to manage live TV recordings. Works with Flussonic-style archives.</div>
+                        <div class="fieldDescription checkboxDescription">Let clients, such as the Catchup Download add-on for Kodi, save a finished programme from the M3U provider's catchup archive into the recordings. Users need permission to manage live TV recordings. Works with providers whose channel URLs end in NAME.m3u8, with the archive beside them as archive-START-SECONDS.m3u8.</div>
                     </div>
                     <div id="catchupSettings" class="comsegNested">
                         <div class="inputContainer">

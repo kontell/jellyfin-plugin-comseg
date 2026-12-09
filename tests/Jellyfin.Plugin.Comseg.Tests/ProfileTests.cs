@@ -12,17 +12,17 @@ namespace Jellyfin.Plugin.Comseg.Tests;
 
 public class ProfileTests
 {
-    private static readonly ChannelProfile Rte = new()
+    private static readonly ChannelProfile Tele = new()
     {
-        Name = "RTÉ",
-        Channels = "RTÉ One; RTÉ Two",
+        Name = "Télé",
+        Channels = "Télé One; Télé Two",
         IniKeys = "ticker_tape_percentage=0",
     };
 
-    private static readonly ChannelProfile Sky = new()
+    private static readonly ChannelProfile Falcon = new()
     {
-        Name = "Sky Sports",
-        Channels = "Sky*\nPremier Sports 1",
+        Name = "Falcon Sports",
+        Channels = "Falcon*\nHeron Sports 1",
         IniKeys = "restart_logo_search=0\n# a comment\nlogo_threshold = 0.8",
         AnalysisHeight = 480,
         LiveDetection = false,
@@ -42,7 +42,7 @@ public class ProfileTests
             ComskipIni.Compose(baseText, new Dictionary<string, string>(), ComskipIni.CompletedOverrides(config)));
         Assert.Equal(
             ComskipIni.Compose(baseText, ComskipIni.LiveOverrides(config)),
-            ComskipIni.Compose(baseText, ProfileRules.Resolve(config, Record("ITV 1")).Keys, ComskipIni.LiveOverrides(config)));
+            ComskipIni.Compose(baseText, ProfileRules.Resolve(config, Record("Robin 1")).Keys, ComskipIni.LiveOverrides(config)));
     }
 
     [Fact]
@@ -64,23 +64,23 @@ public class ProfileTests
     }
 
     [Theory]
-    [InlineData("RTE One", "RTÉ")]
-    [InlineData("rté two", "RTÉ")]
-    [InlineData("Sky Main UHD", "Sky Sports")]
-    [InlineData("Premier Sports 1", "Sky Sports")]
-    [InlineData("Premier Sports 2", null)]
-    [InlineData("ITV 1", null)]
+    [InlineData("Tele One", "Télé")]
+    [InlineData("télé two", "Télé")]
+    [InlineData("Falcon Main UHD", "Falcon Sports")]
+    [InlineData("Heron Sports 1", "Falcon Sports")]
+    [InlineData("Heron Sports 2", null)]
+    [InlineData("Robin 1", null)]
     [InlineData("", null)]
     public void TheFirstProfileThatListsTheChannelApplies(string channel, string? profile)
     {
-        var shadow = new ChannelProfile { Name = "late", Channels = "RTE*" };
-        Assert.Equal(profile, ProfileRules.Match(new[] { Rte, Sky, shadow }, channel)?.Name);
+        var shadow = new ChannelProfile { Name = "late", Channels = "Tele*" };
+        Assert.Equal(profile, ProfileRules.Match(new[] { Tele, Falcon, shadow }, channel)?.Name);
     }
 
     [Fact]
     public void AProfileWithoutChannelsNeverApplies()
     {
-        Assert.Null(ProfileRules.Match(new[] { new ChannelProfile { Name = "empty", Channels = " ; " } }, "ITV 1"));
+        Assert.Null(ProfileRules.Match(new[] { new ChannelProfile { Name = "empty", Channels = " ; " } }, "Robin 1"));
         Assert.Contains("empty: no channels or playlist groups, so it never applies", ProfileRules.Check(new[] { new ChannelProfile { Name = "empty" } }));
     }
 
@@ -98,25 +98,25 @@ public class ProfileTests
     [Fact]
     public void AProfileChangesOnlyItsOwnRecordingsSettings()
     {
-        var config = new PluginConfiguration { AnalysisHeight = 720, Profiles = new[] { Rte, Sky } };
+        var config = new PluginConfiguration { AnalysisHeight = 720, Profiles = new[] { Tele, Falcon } };
 
-        var sky = ProfileRules.Resolve(config, Record("Sky Action"));
-        Assert.Equal("Sky Sports", sky.ProfileName);
-        Assert.Equal(480, sky.Config.AnalysisHeight);
+        var falcon = ProfileRules.Resolve(config, Record("Falcon Action"));
+        Assert.Equal("Falcon Sports", falcon.ProfileName);
+        Assert.Equal(480, falcon.Config.AnalysisHeight);
         Assert.Equal(720, config.AnalysisHeight);
-        Assert.False(sky.LiveDetection);
-        Assert.True(sky.KeepFrames);
-        Assert.Equal("0", sky.Keys["restart_logo_search"]);
+        Assert.False(falcon.LiveDetection);
+        Assert.True(falcon.KeepFrames);
+        Assert.Equal("0", falcon.Keys["restart_logo_search"]);
 
-        var rte = ProfileRules.Resolve(config, Record("RTE One"));
-        Assert.Same(config, rte.Config);
-        Assert.True(rte.LiveDetection);
-        Assert.Equal("channel RTE One, profile RTÉ", rte.Description);
+        var tele = ProfileRules.Resolve(config, Record("Tele One"));
+        Assert.Same(config, tele.Config);
+        Assert.True(tele.LiveDetection);
+        Assert.Equal("channel Tele One, profile Télé", tele.Description);
 
-        var itv = ProfileRules.Resolve(config, Record("ITV 1"));
-        Assert.Null(itv.Profile);
-        Assert.Empty(itv.Keys);
-        Assert.Equal("channel ITV 1, default settings", itv.Description);
+        var robin = ProfileRules.Resolve(config, Record("Robin 1"));
+        Assert.Null(robin.Profile);
+        Assert.Empty(robin.Keys);
+        Assert.Equal("channel Robin 1, default settings", robin.Description);
 
         var unknown = ProfileRules.Resolve(config, null);
         Assert.Null(unknown.Profile);
@@ -137,16 +137,16 @@ public class ProfileTests
 
             // On a drive that is not there, nothing is swept.
             var unmounted = Path.Combine(root, "gone", "dvr", "B", "B.ts");
-            records.Save(new RecordingRecord(unmounted, "ITV 1", null, null, null, "timer"));
+            records.Save(new RecordingRecord(unmounted, "Robin 1", null, null, null, "timer"));
             var start = new DateTime(2026, 11, 19, 21, 0, 0, DateTimeKind.Utc);
 
             Assert.Null(records.Get(media));
-            Assert.Equal(SaveResult.Saved, records.SaveIfMissing(new RecordingRecord(media, "RTE One", "c1", "News", start, "timer")));
+            Assert.Equal(SaveResult.Saved, records.SaveIfMissing(new RecordingRecord(media, "Tele One", "c1", "News", start, "timer")));
 
             // A record already there, an admin's say, is kept.
-            records.Save(new RecordingRecord(media, "RTE Two", null, "News", start, "admin"));
-            Assert.Equal(SaveResult.Existed, records.SaveIfMissing(new RecordingRecord(media, "RTE One", "c1", "News", start, "timer")));
-            Assert.Equal(new RecordingRecord(media, "RTE Two", null, "News", start, "admin"), records.Get(media));
+            records.Save(new RecordingRecord(media, "Tele Two", null, "News", start, "admin"));
+            Assert.Equal(SaveResult.Existed, records.SaveIfMissing(new RecordingRecord(media, "Tele One", "c1", "News", start, "timer")));
+            Assert.Equal(new RecordingRecord(media, "Tele Two", null, "News", start, "admin"), records.Get(media));
             Assert.Null(records.Get(media + ".other"));
 
             // Swept only under a recording root that is there.
@@ -158,7 +158,7 @@ public class ProfileTests
 
             // Roots inside roots: the inner one decides, so an inner folder not mounted keeps its records.
             var inner = Path.Combine(root, "dvr", "extra", "C", "C.ts");
-            records.Save(new RecordingRecord(inner, "ITV 1", null, null, null, "timer"));
+            records.Save(new RecordingRecord(inner, "Robin 1", null, null, null, "timer"));
             Assert.Equal(0, records.Sweep([Path.Combine(root, "dvr"), Path.Combine(root, "dvr", "extra")]));
             Assert.NotNull(records.Get(inner));
             Assert.Null(records.Get(media));

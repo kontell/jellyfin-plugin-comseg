@@ -67,7 +67,7 @@ public static class ProfileRules
 
     /// <summary>
     /// Whether a channel or group name fits a pattern: case and accents are
-    /// ignored, so "RTÉ One" fits a channel the playlist calls "RTE One", and *
+    /// ignored, so "Télé One" fits a channel the playlist calls "Tele One", and *
     /// stands for any text.
     /// </summary>
     /// <param name="pattern">The pattern.</param>

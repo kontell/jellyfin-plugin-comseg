@@ -280,7 +280,7 @@ public sealed class CatchupQueue : BackgroundService
         var length = (int)Math.Ceiling((request.EndUtc - request.StartUtc).TotalSeconds);
         var askStart = request.StartUtc.AddSeconds(-pad);
         var url = Archive.ArchiveUrl(entry.Url, new DateTimeOffset(askStart).ToUnixTimeSeconds(), length + pad)
-            ?? throw new InvalidOperationException(entry.Name + "'s URL is not .../NAME.m3u8, so not a Flussonic-style archive");
+            ?? throw new InvalidOperationException(entry.Name + "'s URL is not .../NAME.m3u8, so its archive cannot be asked for");
 
         var root = DefaultRecordingRoot() ?? throw new InvalidOperationException("Jellyfin has no recording folder");
         var (folder, fileBase) = RecordingFiles.Paths(root, request.Title!, request.StartUtc, _fileSystem.GetValidFilename);

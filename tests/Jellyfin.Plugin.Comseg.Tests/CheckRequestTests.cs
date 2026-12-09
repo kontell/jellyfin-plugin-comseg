@@ -11,7 +11,7 @@ public class CheckRequestTests
     {
         ComskipPath = "/opt/comskip/comskip",
         IniPath = "/etc/comskip.ini",
-        Profiles = [new ChannelProfile { Name = "RTÉ", Channels = "RTE One" }],
+        Profiles = [new ChannelProfile { Name = "Télé", Channels = "Tele One" }],
     };
 
     [Fact]
@@ -32,15 +32,15 @@ public class CheckRequestTests
         {
             ComskipPath = " /usr/local/bin/comskip ",
             IniPath = string.Empty,
-            Profiles = [new ChannelProfile { Name = "Sky", Groups = "Sky Sports" }, null!],
+            Profiles = [new ChannelProfile { Name = "Falcon", Groups = "Falcon Sports" }, null!],
         }.Apply(saved);
 
         Assert.Equal("/usr/local/bin/comskip", config.ComskipPath);
         Assert.Equal(string.Empty, config.IniPath);
-        Assert.Equal("Sky", Assert.Single(config.Profiles).Name);
+        Assert.Equal("Falcon", Assert.Single(config.Profiles).Name);
         Assert.Equal("/opt/comskip/comskip", saved.ComskipPath);
         Assert.Equal("/etc/comskip.ini", saved.IniPath);
-        Assert.Equal("RTÉ", Assert.Single(saved.Profiles).Name);
+        Assert.Equal("Télé", Assert.Single(saved.Profiles).Name);
     }
 
     [Fact]

@@ -16,8 +16,8 @@ public sealed record PlaylistEntry(string Name, string? Number, int? ArchiveDays
 {
     /// <summary>
     /// Gets the groups the channel is in: the group-title split at semicolons,
-    /// as Kodi's IPTV Simple client reads it, so "Sport;Sky Sports" is in
-    /// "Sport" and in "Sky Sports".
+    /// as Kodi's IPTV Simple client reads it, so "Sport;Football" is in
+    /// "Sport" and in "Football".
     /// </summary>
     public IReadOnlyList<string> Groups => (GroupTitle ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
@@ -29,9 +29,10 @@ public sealed record PlaylistEntry(string Name, string? Number, int? ArchiveDays
 public sealed record PlaylistCheck(IReadOnlyList<string> Problems, double TotalSeconds, DateTime? FirstSegmentUtc);
 
 /// <summary>
-/// The catchup archive of a Flussonic-style IPTV server: finding a channel's
-/// live URL in the tuner's playlist, turning it into the URL of a bounded
-/// archive window, and checking the playlist that comes back.
+/// The catchup archive of an IPTV server whose channel URLs end in
+/// <c>NAME.m3u8</c>: finding a channel's live URL in the tuner's playlist,
+/// turning it into the URL of a bounded archive window, and checking the
+/// playlist that comes back.
 ///
 /// Only <c>archive-{start}-{seconds}.m3u8</c> stops where it was asked to: the
 /// Shift form pvr.iptvsimple builds (<c>?utc=&amp;lutc=</c>) and
@@ -115,7 +116,7 @@ public static class Archive
         return byNumber.Count == 1 ? byNumber[0] : null;
     }
 
-    /// <summary>The archive window of a Flussonic-style live URL (<c>.../NAME.m3u8</c>), or null for any other shape.</summary>
+    /// <summary>The archive window of a live URL of the shape <c>.../NAME.m3u8</c>, or null for any other shape.</summary>
     /// <param name="liveUrl">The channel's live URL.</param>
     /// <param name="startUnix">The window's start, Unix seconds.</param>
     /// <param name="seconds">The window's length.</param>

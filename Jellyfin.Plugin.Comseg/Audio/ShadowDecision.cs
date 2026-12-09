@@ -212,10 +212,10 @@ public static class ShadowDecision
         var end = Nearest(edges, false, span.End, span.End - 5, span.End + 30) ?? span.End;
 
         // Closed: an end edge at the last advert heard, past the opening clip, whose own old role may
-        // put end edges at the very start. Where one bumper opens and closes every break, as on Sky,
-        // the next break's opening clip must not reach back across the programme between. An end
-        // edge with more adverts after it, within a minute, closed nothing: an advert that ended a
-        // stored break may sit mid-break here.
+        // put end edges at the very start. Where one bumper opens and closes every break, as on some
+        // channels, the next break's opening clip must not reach back across the programme between.
+        // An end edge with more adverts after it, within a minute, closed nothing: an advert that
+        // ended a stored break may sit mid-break here.
         var closed = edges.Any(e => !e.IsStart && e.At >= last.End - 5 && e.At <= last.End + AudioLabels.EdgeReach + 1 && e.At - start >= MinClosed);
 
         // Programme audio anywhere since the opening clip: what follows it did not open on that clip.

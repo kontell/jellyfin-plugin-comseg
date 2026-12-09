@@ -20,8 +20,8 @@ public class LiveJobStatusTests
     {
         var settings = new RunSettings(
             new PluginConfiguration(),
-            new ChannelProfile { Name = "ITV", Channels = "ITV*", PublishAudio = publishAudio },
-            new RecordingRecord(Media, "ITV 1", null, "A", null, "timer"),
+            new ChannelProfile { Name = "Robin", Channels = "Robin*", PublishAudio = publishAudio },
+            new RecordingRecord(Media, "Robin 1", null, "A", null, "timer"),
             new Dictionary<string, string>(),
             []);
         return new LiveJob(Media, "/tmp/comseg-test", new LiveBreakTracker(2, 20), copy, settings) { Audio = new AudioShadow([]) };

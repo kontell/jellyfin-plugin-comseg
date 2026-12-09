@@ -9,7 +9,7 @@ namespace Jellyfin.Plugin.Comseg.Audio;
 /// How far a channel's breaks can be told by their audio: for each stored
 /// recording, the share of its breaks in which advert audio from the
 /// recordings stored before it was heard. On a channel where that is nearly
-/// always so (ITV's sponsor clips open and close every break), a break
+/// always so (a sponsor's clip opens and closes every break), a break
 /// Comskip reports with no audio evidence at all is more likely Comskip's
 /// mistake than an unknown break, and the decision holds it back for the
 /// final pass.

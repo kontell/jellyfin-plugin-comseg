@@ -112,7 +112,7 @@ public class AudioDecisionTests
     {
         // A stored recording whose break, 1000-1200 s, holds an advert from 1010 s.
         var storedItems = AudioMatchTests.Noise(Fingerprint.ItemAt(1500), 1);
-        var stored = new StoredRecording(new StoredRecordingInfo("/s.ts", "ITV 1", null, DateTime.UtcNow, 1500, StoredBreaks), storedItems);
+        var stored = new StoredRecording(new StoredRecordingInfo("/s.ts", "Robin 1", null, DateTime.UtcNow, 1500, StoredBreaks), storedItems);
 
         // The recording airs that advert, 30 s of it, from 400 s.
         var live = AudioMatchTests.Noise(Fingerprint.ItemAt(900), 2);
@@ -157,9 +157,9 @@ public class AudioDecisionTests
     [Fact]
     public void ChannelsKeepApartAndOldAudioIsNotUsed()
     {
-        Assert.NotEqual(AudioStore.Key("央视一套"), AudioStore.Key("央视二套"));
-        Assert.Equal(AudioStore.Key("RTÉ One"), AudioStore.Key(" RTÉ One "));
-        Assert.StartsWith("rte-one-", AudioStore.Key("RTÉ One"), StringComparison.Ordinal);
+        Assert.NotEqual(AudioStore.Key("频道一"), AudioStore.Key("频道二"));
+        Assert.Equal(AudioStore.Key("Télé One"), AudioStore.Key(" Télé One "));
+        Assert.StartsWith("tele-one-", AudioStore.Key("Télé One"), StringComparison.Ordinal);
 
         var root = Path.Combine(Path.GetTempPath(), "comseg-audio-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -167,16 +167,16 @@ public class AudioDecisionTests
         {
             var store = new AudioStore(new FakePaths(root), NullLogger<AudioStore>.Instance);
             var items = AudioMatchTests.Noise(100, 1);
-            store.Add(new StoredRecordingInfo("/a.ts", "ITV 1", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow, 12, []), items);
-            store.Add(new StoredRecordingInfo("/b.ts", "ITV 1", DateTime.UtcNow.AddDays(-2), DateTime.UtcNow, 12, []), items);
-            Assert.Equal(2, store.Count("ITV 1"));
+            store.Add(new StoredRecordingInfo("/a.ts", "Robin 1", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow, 12, []), items);
+            store.Add(new StoredRecordingInfo("/b.ts", "Robin 1", DateTime.UtcNow.AddDays(-2), DateTime.UtcNow, 12, []), items);
+            Assert.Equal(2, store.Count("Robin 1"));
 
             // b ages past 45 days with nothing new stored to prune it: it is not loaded.
             var bJson = Directory.GetFiles(root, "*.json", SearchOption.AllDirectories).Single(f => File.ReadAllText(f).Contains("/b.ts", StringComparison.Ordinal));
             File.WriteAllText(bJson, File.ReadAllText(bJson).Replace(DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), DateTime.UtcNow.AddDays(-50).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
-            Assert.Equal(["/a.ts"], store.Load("ITV 1").Select(r => r.Info.Path));
-            Assert.Equal(1, store.Count("ITV 1"));
-            Assert.Empty(store.Load("ITV 4"));
+            Assert.Equal(["/a.ts"], store.Load("Robin 1").Select(r => r.Info.Path));
+            Assert.Equal(1, store.Count("Robin 1"));
+            Assert.Empty(store.Load("Robin 4"));
         }
         finally
         {
@@ -199,7 +199,7 @@ public class AudioDecisionTests
     [Fact]
     public void AnAnalysisWithoutTheLogoWaitsWhereTheChannelHasAudioHistory()
     {
-        var stored = new StoredRecording(new StoredRecordingInfo("/s.ts", "ITV 1", null, DateTime.UtcNow, 10, StoredBreaks), AudioMatchTests.Noise(100, 1));
+        var stored = new StoredRecording(new StoredRecordingInfo("/s.ts", "Robin 1", null, DateTime.UtcNow, 10, StoredBreaks), AudioMatchTests.Noise(100, 1));
         var shadow = new AudioShadow([stored]);
         Assert.False(shadow.HoldsBackComskip);
         shadow.Analysed([new Break(500, 600)], Jellyfin.Plugin.Comseg.Comskip.AnalysisStatus.Parse("logo=none\n"));
@@ -302,7 +302,7 @@ public class AudioDecisionTests
     [Fact]
     public void ABreakThatClosedOnAnEdgeClipBridgesNothing()
     {
-        // One bumper opens and closes every break, as on Sky: the first break closes at 230 s, and the
+        // One bumper opens and closes every break, as on some channels: the first break closes at 230 s, and the
         // next opens 150 s later on the same clip, which so also carries end edges.
         AudioEdge[] edges = [new(98, true), new(103, false), new(230, false), new(378, true), new(382, false), new(385, false)];
         var rows = ShadowDecision.Decide(null, null, Evidence([Advert(100, 110), Advert(130, 228), Advert(380, 390), Advert(400, 460)], edges), 20);
